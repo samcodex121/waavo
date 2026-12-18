@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Scan and Play</title>
+<meta name="claude:search" content="A phone card game for cafe and restaurant tables, played while waiting for food. Couples, families, friends and kids take turns asking bonding questions in English, Hindi or Kannada, then save a memory card.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&family=Baloo+Tamma+2:wght@500;600;800&display=swap">
+<style>
+/* Layout: one column like a phone held at the table. A string of lamps on top, one big physical card in the middle, thumb buttons below. One committed look: candlelit evening. */
+:root{
+ color-scheme:dark;
+ --night:#24102f; --night2:#3b1747; --paper:#fff8ee; --ink:#2b1235; --soft:#d9c3e3;
+ --marigold:#ffb52e; --rani:#ff4f8b; --peacock:#14b8b0; --leaf:#8bd450;
+ --deck:var(--marigold);
+ --font:"Baloo 2","Baloo Tamma 2",system-ui,sans-serif;
+}
+body{background:radial-gradient(120% 70% at 50% 0%,var(--night2),var(--night) 70%) fixed,var(--night);color:var(--paper);font-family:var(--font);font-size:16px;line-height:1.4;min-height:100vh;overflow-x:hidden}
+*{box-sizing:border-box}
+#app{max-width:440px;margin:0 auto;padding-block:12px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+h1,h2,p{margin:0}
+h1{font-size:2.45rem;line-height:1.08;font-weight:800;text-wrap:balance;text-align:center}
+h2{font-size:1.6rem;line-height:1.2;font-weight:800;text-align:center;text-wrap:balance}
+.sub{color:var(--soft);text-align:center;font-weight:500}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px}
+.cafe{font-weight:600;color:var(--marigold);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.langs{display:flex;background:#ffffff14;border-radius:99px;padding:3px}
+.langs button{padding:3px 10px;border-radius:99px;font-size:.85rem;font-weight:600}
+.langs button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
+.screen{display:flex;flex-direction:column;gap:18px;margin-top:14px}
+/* home: a fanned hand of four decks */
+.hand{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:6px 2px}
+.pick{position:relative;aspect-ratio:3/3.7;border-radius:22px;background:var(--c);color:var(--ink);padding:14px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;box-shadow:0 14px 26px #0007;transform:rotate(var(--r));transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.pick::before{content:"";position:absolute;inset:7px;border:2px dashed #2b123555;border-radius:16px}
+.pick:hover,.pick:active{transform:rotate(0) translateY(-6px) scale(1.03)}
+.pick svg{position:absolute;top:20px;left:50%;width:54%;transform:translateX(-50%)}
+.pick b{font-size:1.45rem;font-weight:800;line-height:1.1;position:relative}
+.pick span{font-size:.82rem;font-weight:600;line-height:1.25;position:relative}
+/* players */
+.names{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center}
+.rm{flex:none;width:44px;height:44px;border-radius:50%;background:#ffffff18;font-size:1.5rem;line-height:1}
+.add{padding:11px;border-radius:16px;border:2px dashed var(--deck);color:var(--deck);font-weight:800}
+.names input{width:100%;min-width:0;padding:13px 18px;border-radius:16px;border:2px solid #ffffff30;background:#ffffff10}
+.names input::placeholder{color:var(--soft)}
+.big{width:100%;padding:14px;border-radius:99px;background:var(--deck);color:var(--ink);font-size:1.2rem;font-weight:800;box-shadow:0 6px 0 #0005;text-align:center;text-decoration:none;display:block}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #0005}
+.ghost{padding:8px 12px;border-radius:99px;color:var(--soft);font-weight:600;align-self:center}
+/* lamps: one lights up for every card played */
+.lamps{display:grid;grid-template-columns:repeat(12,1fr);gap:4px 2px;justify-items:center}
+.lamps i{width:11px;height:11px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#ffffff24;transition:.4s}
+.lamps i.on{background:var(--marigold);box-shadow:0 0 10px 3px #ffb52e99}
+.turn{text-align:center;font-weight:600;font-size:1.15rem;min-height:1.6em}
+.turn b{color:var(--deck);font-weight:800}
+.stage{position:relative;height:clamp(330px,52vh,430px);perspective:1200px;touch-action:pan-y}
+.under{position:absolute;inset:0;border-radius:28px;background:var(--deck);opacity:.45;transform:rotate(-4deg)}
+.under+.under{transform:rotate(3deg);opacity:.65}
+.card{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.3,1.25,.5,1),opacity .28s;cursor:pointer;width:100%;padding:0;text-align:center}
+.card.flip{transform:rotateY(180deg)}
+.card.gone{opacity:0;transform:translateX(-110%) rotateY(180deg) rotate(10deg)}
+.card.instant{transition:none}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 24px;box-shadow:0 20px 40px #0008;overflow:hidden}
+.back{background:var(--deck);color:var(--ink)}
+.back::before,.front::before{content:"";position:absolute;inset:10px;border:2px dashed currentColor;opacity:.3;border-radius:20px;pointer-events:none}
+.back svg{width:44%}
+.back b{font-size:1.35rem;font-weight:800}
+.front{background:var(--paper);color:var(--ink);transform:rotateY(180deg)}
+.front.moment{background:var(--deck)}
+.round{font-weight:800;font-size:.95rem;padding:2px 14px;border-radius:99px;background:var(--ink);color:var(--paper)}
+.qtext{font-size:clamp(1.45rem,6.4vw,1.85rem);font-weight:800;line-height:1.3;text-wrap:balance}
+.actions{display:flex;gap:12px;align-items:center}
+.love{flex:none;width:58px;height:58px;border-radius:50%;background:#ffffff18;display:grid;place-items:center}
+.love svg{width:30px;fill:none;stroke:var(--paper);stroke-width:2.2;transition:.2s}
+.love[aria-pressed="true"]{background:var(--paper)}
+.love[aria-pressed="true"] svg{fill:var(--rani);stroke:var(--rani);animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.45)}}
+.actions .big{flex:1}
+.actions button:disabled{opacity:.4;cursor:default}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.food{padding:8px 16px;border-radius:99px;border:2px solid var(--leaf);color:var(--leaf);font-weight:800}
+/* ending */
+.keep{width:100%;border-radius:20px;box-shadow:0 20px 40px #0008;display:block}
+.answer{width:100%;padding:13px 18px;border-radius:16px;border:2px solid #ffffff30;background:#ffffff10}
+.rate{background:var(--paper);color:var(--ink);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.rate .big{background:var(--peacock)}
+.note{font-size:.85rem;color:var(--soft);text-align:center}
+.rate .note{color:var(--ink)}
+.ratefull{background:var(--paper);color:var(--ink);border-radius:28px;min-height:calc(100vh - 110px);display:flex;flex-direction:column;justify-content:center;gap:18px;padding:32px 22px;text-align:center;box-shadow:0 20px 40px #0008}
+.stars{color:var(--marigold);font-size:clamp(2.6rem,13vw,3.6rem);letter-spacing:4px;line-height:1;text-shadow:0 3px 0 #b9730055}
+.ratefull .who{font-weight:800;font-size:1.3rem;color:#a3245a}
+.ratefull .big{background:var(--peacock);font-size:1.45rem;padding:20px}
+.ratefull .ghost{color:var(--ink);text-decoration:underline}
+.front{padding-bottom:92px}
+.say{position:absolute;z-index:3;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 20px 6px 6px;border-radius:99px;background:var(--ink);color:var(--paper);font-weight:800;box-shadow:0 8px 18px #2b123555;white-space:nowrap;animation:appear .3s .35s both}
+.disc{width:44px;height:44px;border-radius:50%;background:var(--deck);display:flex;align-items:center;justify-content:center;gap:4px}
+.disc svg{width:22px;fill:var(--ink);margin-left:3px}
+.disc i{width:5px;height:20px;border-radius:5px;background:var(--ink);animation:wave .8s ease-in-out infinite}
+.disc i:nth-child(2){animation-delay:.2s}.disc i:nth-child(3){animation-delay:.4s}
+@keyframes wave{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@keyframes appear{from{opacity:0}}
+.toast{position:absolute;z-index:3;left:18px;right:18px;top:18px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--paper);font-size:.9rem;text-align:center}
+canvas#petals{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header class="top">
+  <span class="cafe" id="cafe"></span>
+  <div class="langs" id="langs" role="group" aria-label="Language">
+   <button data-l="0">English</button><button data-l="1">हिंदी</button><button data-l="2">ಕನ್ನಡ</button>
+  </div>
+ </header>
+ <main class="screen" id="screen"></main>
+</div>
+<canvas id="petals" aria-hidden="true"></canvas>
+<script>
+/* Each row: [English, Hindi, Kannada]. Rounds: 0 laugh, 1 remember, 2 heart. */
+const Q = {
+couple: [[
+["What was your very first impression of me?","मुझे पहली बार देखकर तुम्हें क्या लगा था?","ನನ್ನನ್ನು ಮೊದಲ ಬಾರಿ ನೋಡಿದಾಗ ನಿನಗೆ ಏನನ್ನಿಸಿತು?"],
+["Which habit of mine secretly makes you smile?","मेरी कौन-सी आदत पर तुम्हें चुपके से हँसी आती है?","ನನ್ನ ಯಾವ ಅಭ್ಯಾಸ ನಿನಗೆ ಒಳಗೊಳಗೇ ನಗು ತರಿಸುತ್ತದೆ?"],
+["If our story were a film, what would its name be?","हमारी कहानी पर फ़िल्म बने तो उसका नाम क्या होगा?","ನಮ್ಮ ಕಥೆ ಸಿನಿಮಾ ಆದರೆ ಅದರ ಹೆಸರೇನು?"],
+["Who says sorry first? Be honest.","पहले सॉरी कौन बोलता है? सच बताना।","ಮೊದಲು ಸಾರಿ ಕೇಳುವುದು ಯಾರು? ನಿಜ ಹೇಳು."],
+["Which song should play whenever I walk in?","मेरे आते ही कौन-सा गाना बजना चाहिए?","ನಾನು ಬಂದ ತಕ್ಷಣ ಯಾವ ಹಾಡು ಕೇಳಿಸಬೇಕು?"],
+["What food are you most likely to steal from my plate?","मेरी प्लेट से तुम क्या सबसे पहले उठाओगे?","ನನ್ನ ತಟ್ಟೆಯಿಂದ ನೀನು ಮೊದಲು ಕದಿಯುವ ತಿಂಡಿ ಯಾವುದು?"],
+["Do my best angry face.","मेरा गुस्से वाला चेहरा बनाकर दिखाओ।","ನಾನು ಕೋಪ ಮಾಡಿಕೊಂಡಾಗ ಹೇಗಿರುತ್ತೇನೆ, ಮಾಡಿ ತೋರಿಸು."],
+["What did you pretend to like, only to impress me?","मुझे इम्प्रेस करने के लिए तुमने क्या पसंद होने का नाटक किया?","ನನ್ನನ್ನು ಮೆಚ್ಚಿಸಲು ನಿನಗೆ ಇಷ್ಟವೆಂದು ನಟಿಸಿದ್ದು ಏನನ್ನು?"]
+],[
+["When did you first feel I was right for your life?","तुम्हें पहली बार कब लगा कि मैं तुम्हारी ज़िंदगी के लिए सही हूँ?","ನಾನು ನಿನ್ನ ಬದುಕಿಗೆ ಸರಿಯಾದವರು ಅಂತ ಮೊದಲು ಯಾವಾಗ ಅನ್ನಿಸಿತು?"],
+["Which day of ours would you live again?","हमारा कौन-सा दिन तुम फिर से जीना चाहोगे?","ನಮ್ಮ ಯಾವ ದಿನವನ್ನು ಮತ್ತೊಮ್ಮೆ ಬದುಕಲು ಇಷ್ಟಪಡುತ್ತೀಯ?"],
+["When did we enjoy the most together?","हमने साथ में सबसे ज़्यादा मज़ा कब किया था?","ನಾವಿಬ್ಬರೂ ಅತಿ ಹೆಚ್ಚು ಖುಷಿಪಟ್ಟದ್ದು ಯಾವಾಗ?"],
+["What small thing did I do that you still remember?","मेरी कौन-सी छोटी-सी बात तुम्हें आज भी याद है?","ನಾನು ಮಾಡಿದ ಯಾವ ಸಣ್ಣ ಕೆಲಸ ನಿನಗೆ ಇನ್ನೂ ನೆನಪಿದೆ?"],
+["What was I wearing in your favourite memory of me?","मेरी सबसे प्यारी याद में मैंने क्या पहना था?","ನನ್ನ ಬಗ್ಗೆ ನಿನ್ನ ಅಚ್ಚುಮೆಚ್ಚಿನ ನೆನಪಿನಲ್ಲಿ ನಾನು ಏನು ಧರಿಸಿದ್ದೆ?"],
+["Which hard time did we get through well?","कौन-सा मुश्किल वक़्त हमने साथ मिलकर अच्छे से पार किया?","ಯಾವ ಕಷ್ಟದ ಸಮಯವನ್ನು ನಾವು ಜೊತೆಯಾಗಿ ಚೆನ್ನಾಗಿ ದಾಟಿದೆವು?"],
+["Which place of ours do you want to visit again?","हमारी किस जगह पर तुम दोबारा जाना चाहोगे?","ನಾವು ಹೋದ ಯಾವ ಜಾಗಕ್ಕೆ ಮತ್ತೆ ಹೋಗಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"],
+["What is the best gift I gave you without buying anything?","बिना कुछ ख़रीदे मैंने तुम्हें सबसे अच्छा तोहफ़ा क्या दिया?","ಏನನ್ನೂ ಕೊಳ್ಳದೆ ನಾನು ನಿನಗೆ ಕೊಟ್ಟ ಅತ್ಯುತ್ತಮ ಉಡುಗೊರೆ ಯಾವುದು?"]
+],[
+["What do you love about me that you rarely say?","मेरी कौन-सी बात तुम्हें पसंद है जो तुम कम ही कहते हो?","ನನ್ನಲ್ಲಿ ನಿನಗೆ ಇಷ್ಟವಾದರೂ ಅಪರೂಪಕ್ಕೆ ಹೇಳುವ ಗುಣ ಯಾವುದು?"],
+["When do you feel most cared for by me?","तुम्हें कब लगता है कि मैं तुम्हारा सबसे ज़्यादा ख़याल रखता हूँ?","ನಾನು ನಿನ್ನ ಬಗ್ಗೆ ತುಂಬಾ ಕಾಳಜಿ ವಹಿಸುತ್ತೇನೆ ಅಂತ ಯಾವಾಗ ಅನ್ನಿಸುತ್ತದೆ?"],
+["What dream of yours should we chase together?","तुम्हारा कौन-सा सपना हमें साथ मिलकर पूरा करना चाहिए?","ನಿನ್ನ ಯಾವ ಕನಸನ್ನು ನಾವು ಜೊತೆಯಾಗಿ ನನಸು ಮಾಡಬೇಕು?"],
+["How have I changed you for the better?","मेरे आने से तुममें क्या अच्छा बदलाव आया?","ನನ್ನಿಂದಾಗಿ ನಿನ್ನಲ್ಲಿ ಆದ ಒಳ್ಳೆಯ ಬದಲಾವಣೆ ಏನು?"],
+["What should we never stop doing, even at 70?","सत्तर की उम्र में भी हमें क्या करना नहीं छोड़ना चाहिए?","ಎಪ್ಪತ್ತು ವಯಸ್ಸಾದರೂ ನಾವು ಏನು ಮಾಡುವುದನ್ನು ನಿಲ್ಲಿಸಬಾರದು?"],
+["What do you want to thank me for today?","आज तुम मुझे किस बात के लिए थैंक यू कहना चाहोगे?","ಇಂದು ನನಗೆ ಯಾವುದಕ್ಕೆ ಧನ್ಯವಾದ ಹೇಳಲು ಬಯಸುತ್ತೀಯ?"],
+["Where do you see the two of us in ten years?","दस साल बाद तुम हम दोनों को कहाँ देखते हो?","ಹತ್ತು ವರ್ಷಗಳ ನಂತರ ನಮ್ಮಿಬ್ಬರನ್ನು ಎಲ್ಲಿ ಕಾಣುತ್ತೀಯ?"],
+["Say one promise you want us to keep.","एक वादा बताओ जो हमें हमेशा निभाना है।","ನಾವು ಸದಾ ಉಳಿಸಿಕೊಳ್ಳಬೇಕಾದ ಒಂದು ಮಾತು ಹೇಳು."]
+]],
+family: [[
+["Who takes the longest to get ready?","तैयार होने में सबसे ज़्यादा समय कौन लगाता है?","ತಯಾರಾಗಲು ಅತಿ ಹೆಚ್ಚು ಸಮಯ ತೆಗೆದುಕೊಳ್ಳುವವರು ಯಾರು?"],
+["What is our funniest family memory?","हमारे परिवार की सबसे मज़ेदार याद कौन-सी है?","ನಮ್ಮ ಕುಟುಂಬದ ಅತ್ಯಂತ ತಮಾಷೆಯ ನೆನಪು ಯಾವುದು?"],
+["Copy one dialogue that someone here says every day.","घर में कोई रोज़ जो डायलॉग बोलता है, उसकी नकल करो।","ಇಲ್ಲಿರುವವರು ದಿನಾ ಹೇಳುವ ಒಂದು ಮಾತನ್ನು ಅವರಂತೆಯೇ ಹೇಳಿ."],
+["Who would lose the TV remote first?","टीवी का रिमोट सबसे पहले कौन खोएगा?","ಟಿವಿ ರಿಮೋಟ್ ಮೊದಲು ಕಳೆದುಕೊಳ್ಳುವವರು ಯಾರು?"],
+["If our family opened a shop, what would we sell?","अगर हमारा परिवार दुकान खोले तो क्या बेचेगा?","ನಮ್ಮ ಕುಟುಂಬ ಅಂಗಡಿ ತೆರೆದರೆ ಏನು ಮಾರುತ್ತೇವೆ?"],
+["Who is the real boss of our home?","हमारे घर का असली बॉस कौन है?","ನಮ್ಮ ಮನೆಯ ನಿಜವಾದ ಬಾಸ್ ಯಾರು?"],
+["Which family trip had the funniest mistake?","किस पारिवारिक सफ़र में सबसे मज़ेदार गड़बड़ हुई थी?","ಯಾವ ಕುಟುಂಬ ಪ್ರವಾಸದಲ್ಲಿ ಅತ್ಯಂತ ತಮಾಷೆಯ ಎಡವಟ್ಟು ಆಯಿತು?"],
+["Who snores the loudest? Act it out.","सबसे ज़ोर से खर्राटे कौन लेता है? करके दिखाओ।","ಅತಿ ಜೋರಾಗಿ ಗೊರಕೆ ಹೊಡೆಯುವವರು ಯಾರು? ಮಾಡಿ ತೋರಿಸಿ."]
+],[
+["Which festival at home do you remember the most?","घर का कौन-सा त्योहार आपको सबसे ज़्यादा याद है?","ಮನೆಯ ಯಾವ ಹಬ್ಬ ನಿಮಗೆ ಅತಿ ಹೆಚ್ಚು ನೆನಪಿದೆ?"],
+["What food from home do you miss when you are away?","घर से दूर होने पर आपको घर का कौन-सा खाना याद आता है?","ಮನೆಯಿಂದ ದೂರವಿದ್ದಾಗ ಯಾವ ಅಡುಗೆ ನೆನಪಾಗುತ್ತದೆ?"],
+["Elders: what was your favourite game as a child?","बड़ों से: बचपन में आपका पसंदीदा खेल कौन-सा था?","ಹಿರಿಯರೇ: ಬಾಲ್ಯದಲ್ಲಿ ನಿಮ್ಮ ಅಚ್ಚುಮೆಚ್ಚಿನ ಆಟ ಯಾವುದು?"],
+["Tell one story about a grandparent.","दादा-दादी या नाना-नानी का एक क़िस्सा सुनाइए।","ಅಜ್ಜ ಅಥವಾ ಅಜ್ಜಿಯ ಒಂದು ಕಥೆ ಹೇಳಿ."],
+["What was the happiest day in our home?","हमारे घर का सबसे ख़ुशी वाला दिन कौन-सा था?","ನಮ್ಮ ಮನೆಯ ಅತ್ಯಂತ ಸಂತೋಷದ ದಿನ ಯಾವುದು?"],
+["What did the person on your left do as a child that still makes you laugh?","आपके बाईं ओर बैठे व्यक्ति की बचपन की कौन-सी हरकत पर आज भी हँसी आती है?","ನಿಮ್ಮ ಎಡಬದಿಯವರು ಚಿಕ್ಕಂದಿನಲ್ಲಿ ಮಾಡಿದ ಯಾವ ಕೆಲಸಕ್ಕೆ ಈಗಲೂ ನಗು ಬರುತ್ತದೆ?"],
+["What was your first salary or pocket money spent on?","पहली कमाई या जेब-ख़र्च से आपने क्या लिया था?","ಮೊದಲ ಸಂಬಳ ಅಥವಾ ಪಾಕೆಟ್ ಹಣದಿಂದ ಏನು ಕೊಂಡಿರಿ?"],
+["Which photo at home has the best story?","घर की किस फ़ोटो के पीछे सबसे अच्छी कहानी है?","ಮನೆಯ ಯಾವ ಫೋಟೋ ಹಿಂದೆ ಅತ್ಯುತ್ತಮ ಕಥೆ ಇದೆ?"]
+],[
+["What did someone here do for you that you never thanked them for?","यहाँ किसने आपके लिए कुछ किया, जिसका आपने कभी शुक्रिया नहीं कहा?","ಇಲ್ಲಿರುವವರು ನಿಮಗಾಗಿ ಮಾಡಿದ ಯಾವುದಕ್ಕೆ ನೀವು ಧನ್ಯವಾದ ಹೇಳಿಲ್ಲ?"],
+["Say one thing you admire in the person on your right.","अपने दाईं ओर वाले की एक ख़ूबी बताइए।","ನಿಮ್ಮ ಬಲಬದಿಯವರಲ್ಲಿ ನೀವು ಮೆಚ್ಚುವ ಒಂದು ಗುಣ ಹೇಳಿ."],
+["When did this family make you feel very safe?","इस परिवार के साथ आपने कब सबसे ज़्यादा सुरक्षित महसूस किया?","ಈ ಕುಟುಂಬದಲ್ಲಿ ನೀವು ಯಾವಾಗ ತುಂಬಾ ಸುರಕ್ಷಿತ ಅನ್ನಿಸಿತು?"],
+["What lesson from home do you still follow?","घर से मिली कौन-सी सीख आप आज भी मानते हैं?","ಮನೆಯಲ್ಲಿ ಕಲಿತ ಯಾವ ಪಾಠವನ್ನು ಇಂದಿಗೂ ಪಾಲಿಸುತ್ತೀರಿ?"],
+["Which trip should we all take together?","हम सबको साथ में कहाँ घूमने जाना चाहिए?","ನಾವೆಲ್ಲರೂ ಜೊತೆಯಾಗಿ ಎಲ್ಲಿಗೆ ಪ್ರವಾಸ ಹೋಗಬೇಕು?"],
+["What makes you proud of our family?","आपको हमारे परिवार की किस बात पर गर्व है?","ನಮ್ಮ ಕುಟುಂಬದ ಯಾವ ವಿಷಯಕ್ಕೆ ನಿಮಗೆ ಹೆಮ್ಮೆ?"],
+["What new family habit should we start this month?","इस महीने से हम कौन-सी नई पारिवारिक आदत शुरू करें?","ಈ ತಿಂಗಳಿಂದ ನಾವು ಯಾವ ಹೊಸ ಕುಟುಂಬ ಅಭ್ಯಾಸ ಶುರು ಮಾಡೋಣ?"],
+["What do you wish we did together more often?","आप चाहते हैं कि हम साथ में क्या ज़्यादा किया करें?","ನಾವು ಜೊತೆಯಾಗಿ ಏನನ್ನು ಹೆಚ್ಚಾಗಿ ಮಾಡಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"]
+]],
+friends: [[
+["Who here would survive longest without a phone?","बिना फ़ोन के सबसे ज़्यादा दिन कौन टिकेगा?","ಫೋನ್ ಇಲ್ಲದೆ ಅತಿ ಹೆಚ್ಚು ದಿನ ಇರಬಲ್ಲವರು ಯಾರು?"],
+["Who always says \"5 minutes\" and comes after an hour?","\"पाँच मिनट\" बोलकर एक घंटे बाद कौन आता है?","\"ಐದು ನಿಮಿಷ\" ಎಂದು ಹೇಳಿ ಒಂದು ಗಂಟೆ ನಂತರ ಬರುವವರು ಯಾರು?"],
+["Who is most likely to become famous, and for what?","सबसे पहले मशहूर कौन होगा, और किस लिए?","ಯಾರು ಪ್ರಸಿದ್ಧರಾಗುವ ಸಾಧ್ಯತೆ ಹೆಚ್ಚು, ಮತ್ತು ಯಾವುದಕ್ಕೆ?"],
+["Give the person on your left a new nickname.","अपने बाईं ओर वाले को एक नया निकनेम दो।","ನಿನ್ನ ಎಡಬದಿಯವರಿಗೆ ಒಂದು ಹೊಸ ಅಡ್ಡಹೆಸರು ಇಡು."],
+["Who would get lost even with a map?","नक्शा होने पर भी रास्ता कौन भूल जाएगा?","ಮ್ಯಾಪ್ ಇದ್ದರೂ ದಾರಿ ತಪ್ಪುವವರು ಯಾರು?"],
+["Who is the first to finish the food?","खाना सबसे पहले कौन ख़त्म करता है?","ಊಟವನ್ನು ಮೊದಲು ಮುಗಿಸುವವರು ಯಾರು?"],
+["Act like one friend at this table. Others guess who.","टेबल के किसी एक दोस्त की एक्टिंग करो, बाकी पहचानें।","ಇಲ್ಲಿರುವ ಒಬ್ಬ ಗೆಳೆಯರಂತೆ ನಟಿಸು, ಉಳಿದವರು ಊಹಿಸಲಿ."],
+["If this group were a film, who plays the comedian?","हमारा ग्रुप फ़िल्म हो तो कॉमेडियन कौन बनेगा?","ನಮ್ಮ ಗುಂಪು ಸಿನಿಮಾ ಆದರೆ ಹಾಸ್ಯನಟ ಯಾರು?"]
+],[
+["What was your first impression of me?","मुझसे पहली बार मिलकर तुम्हें क्या लगा था?","ನನ್ನನ್ನು ಮೊದಲ ಬಾರಿ ಭೇಟಿಯಾದಾಗ ಏನನ್ನಿಸಿತು?"],
+["Which day with this group would you live again?","इस ग्रुप के साथ का कौन-सा दिन तुम फिर जीना चाहोगे?","ಈ ಗುಂಪಿನೊಂದಿಗೆ ಕಳೆದ ಯಾವ ದಿನವನ್ನು ಮತ್ತೆ ಬದುಕಲು ಬಯಸುತ್ತೀಯ?"],
+["What is the silliest thing we ever did together?","हमने साथ में सबसे बेवकूफ़ी वाला काम क्या किया?","ನಾವು ಜೊತೆಯಾಗಿ ಮಾಡಿದ ಅತ್ಯಂತ ಪೆದ್ದು ಕೆಲಸ ಯಾವುದು?"],
+["Which inside joke still makes you laugh?","कौन-सा अंदर का मज़ाक आज भी हँसा देता है?","ನಮ್ಮೊಳಗಿನ ಯಾವ ಜೋಕ್ ಈಗಲೂ ನಗಿಸುತ್ತದೆ?"],
+["Who helped you when you really needed it? Tell the story.","ज़रूरत के वक़्त किसने तुम्हारी मदद की? क़िस्सा सुनाओ।","ನಿಜವಾಗಿ ಬೇಕಾದಾಗ ಯಾರು ಸಹಾಯ ಮಾಡಿದರು? ಆ ಕಥೆ ಹೇಳು."],
+["What was our best plan that never happened?","हमारा सबसे बढ़िया प्लान कौन-सा था जो कभी हुआ ही नहीं?","ಎಂದೂ ನಡೆಯದ ನಮ್ಮ ಅತ್ಯುತ್ತಮ ಪ್ಲಾನ್ ಯಾವುದು?"],
+["Which song takes you back to our old days?","कौन-सा गाना तुम्हें हमारे पुराने दिनों में ले जाता है?","ಯಾವ ಹಾಡು ನಮ್ಮ ಹಳೆಯ ದಿನಗಳನ್ನು ನೆನಪಿಸುತ್ತದೆ?"],
+["When did you know we would stay friends?","तुम्हें कब लगा कि हमारी दोस्ती लंबी चलेगी?","ನಮ್ಮ ಗೆಳೆತನ ಉಳಿಯುತ್ತದೆ ಅಂತ ಯಾವಾಗ ಗೊತ್ತಾಯಿತು?"]
+],[
+["Say one strength of the person opposite you.","सामने वाले की एक ताक़त बताओ।","ಎದುರಿಗಿರುವವರ ಒಂದು ಶಕ್ತಿ ಹೇಳು."],
+["What has this friendship taught you?","इस दोस्ती ने तुम्हें क्या सिखाया?","ಈ ಗೆಳೆತನ ನಿನಗೆ ಏನು ಕಲಿಸಿದೆ?"],
+["What dream are you working on that we can help with?","तुम किस सपने पर काम कर रहे हो जिसमें हम मदद कर सकें?","ನಾವು ಸಹಾಯ ಮಾಡಬಹುದಾದ ಯಾವ ಕನಸಿಗಾಗಿ ಶ್ರಮಿಸುತ್ತಿದ್ದೀಯ?"],
+["Who here do you want to thank, and why?","यहाँ तुम किसे थैंक यू कहना चाहोगे, और क्यों?","ಇಲ್ಲಿ ಯಾರಿಗೆ ಧನ್ಯವಾದ ಹೇಳಬೇಕು, ಮತ್ತು ಏಕೆ?"],
+["Where should this group meet five years from now?","पाँच साल बाद यह ग्रुप कहाँ मिले?","ಐದು ವರ್ಷಗಳ ನಂತರ ಈ ಗುಂಪು ಎಲ್ಲಿ ಸೇರಬೇಕು?"],
+["What do you miss about how we used to be?","हमारे पुराने दिनों की कौन-सी बात तुम्हें याद आती है?","ನಾವು ಹಿಂದೆ ಇದ್ದ ರೀತಿಯಲ್ಲಿ ಏನನ್ನು ಮಿಸ್ ಮಾಡುತ್ತೀಯ?"],
+["What should we do before this year ends?","साल ख़त्म होने से पहले हमें क्या करना चाहिए?","ಈ ವರ್ಷ ಮುಗಿಯುವ ಮೊದಲು ನಾವು ಏನು ಮಾಡಬೇಕು?"],
+["Describe this group in one word each.","इस ग्रुप को एक-एक शब्द में बताओ।","ಈ ಗುಂಪನ್ನು ಒಂದೇ ಪದದಲ್ಲಿ ವರ್ಣಿಸಿ."]
+]],
+kids: [[
+["Which animal is Papa most like?","पापा किस जानवर जैसे हैं?","ಅಪ್ಪ ಯಾವ ಪ್ರಾಣಿಯ ಹಾಗೆ?"],
+["Make the funniest face you can!","सबसे मज़ेदार चेहरा बनाओ!","ನಿನಗಾಗುವಷ್ಟು ತಮಾಷೆಯ ಮುಖ ಮಾಡು!"],
+["If our family had a superpower, what should it be?","हमारे परिवार के पास सुपरपावर हो तो कौन-सी हो?","ನಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ಸೂಪರ್ ಪವರ್ ಇದ್ದರೆ ಯಾವುದು ಇರಬೇಕು?"],
+["What would you cook if you were the chef here?","तुम यहाँ के शेफ़ होते तो क्या बनाते?","ನೀನು ಇಲ್ಲಿನ ಅಡುಗೆಯವರಾದರೆ ಏನು ಮಾಡುತ್ತೀಯ?"],
+["Make an animal sound. Everyone guesses it.","किसी जानवर की आवाज़ निकालो, सब पहचानें।","ಒಂದು ಪ್ರಾಣಿಯ ಕೂಗು ಕೂಗು, ಎಲ್ಲರೂ ಊಹಿಸಲಿ."],
+["If your toy could talk, what would it say?","तुम्हारा खिलौना बोल पाता तो क्या कहता?","ನಿನ್ನ ಆಟಿಕೆ ಮಾತಾಡಿದರೆ ಏನು ಹೇಳುತ್ತದೆ?"],
+["Would you rather fly like a bird or swim like a fish?","पक्षी की तरह उड़ना चाहोगे या मछली की तरह तैरना?","ಹಕ್ಕಿಯಂತೆ ಹಾರುವುದು ಇಷ್ಟವೋ, ಮೀನಿನಂತೆ ಈಜುವುದೋ?"],
+["Copy how Mummy calls you to wake up.","मम्मी तुम्हें कैसे जगाती हैं, नकल करो।","ಅಮ್ಮ ನಿನ್ನನ್ನು ಹೇಗೆ ಎಬ್ಬಿಸುತ್ತಾರೆ, ಹಾಗೆಯೇ ಮಾಡಿ ತೋರಿಸು."]
+],[
+["What was the best day you had this month?","इस महीने तुम्हारा सबसे अच्छा दिन कौन-सा था?","ಈ ತಿಂಗಳಲ್ಲಿ ನಿನ್ನ ಅತ್ಯುತ್ತಮ ದಿನ ಯಾವುದು?"],
+["Which game do you love playing with Papa or Mummy?","पापा या मम्मी के साथ कौन-सा खेल सबसे अच्छा लगता है?","ಅಪ್ಪ ಅಥವಾ ಅಮ್ಮನ ಜೊತೆ ಯಾವ ಆಟ ತುಂಬಾ ಇಷ್ಟ?"],
+["Parents: what did your child say as a baby that was so cute?","माता-पिता: बच्चे ने छोटे में कौन-सी प्यारी बात कही थी?","ಪೋಷಕರೇ: ಮಗು ಚಿಕ್ಕದಿದ್ದಾಗ ಹೇಳಿದ ಮುದ್ದಾದ ಮಾತು ಯಾವುದು?"],
+["Who is your best friend and why?","तुम्हारा सबसे अच्छा दोस्त कौन है और क्यों?","ನಿನ್ನ ಆಪ್ತ ಗೆಳೆಯ ಅಥವಾ ಗೆಳತಿ ಯಾರು, ಏಕೆ?"],
+["Parents: what were you scared of as a child?","माता-पिता: बचपन में आपको किससे डर लगता था?","ಪೋಷಕರೇ: ಚಿಕ್ಕಂದಿನಲ್ಲಿ ನಿಮಗೆ ಯಾವುದಕ್ಕೆ ಭಯವಾಗುತ್ತಿತ್ತು?"],
+["What did you learn that made you feel big?","तुमने क्या सीखा जिससे तुम्हें लगा कि तुम बड़े हो गए?","ಏನನ್ನು ಕಲಿತಾಗ ದೊಡ್ಡವರಾದಂತೆ ಅನ್ನಿಸಿತು?"],
+["Which trip did you enjoy the most?","तुम्हें कौन-सी घूमने वाली जगह सबसे अच्छी लगी?","ನಿನಗೆ ಯಾವ ಪ್ರವಾಸ ತುಂಬಾ ಇಷ್ಟವಾಯಿತು?"],
+["What food does Mummy or Papa make best?","मम्मी या पापा सबसे अच्छा क्या बनाते हैं?","ಅಮ್ಮ ಅಥವಾ ಅಪ್ಪ ಯಾವ ಅಡುಗೆ ಚೆನ್ನಾಗಿ ಮಾಡುತ್ತಾರೆ?"]
+],[
+["What makes you feel happy at home?","घर पर तुम्हें किस बात से ख़ुशी मिलती है?","ಮನೆಯಲ್ಲಿ ನಿನಗೆ ಯಾವುದು ಖುಷಿ ಕೊಡುತ್ತದೆ?"],
+["Say one thing you love about Mummy.","मम्मी की एक बात बताओ जो तुम्हें बहुत पसंद है।","ಅಮ್ಮನಲ್ಲಿ ನಿನಗೆ ಇಷ್ಟವಾದ ಒಂದು ವಿಷಯ ಹೇಳು."],
+["Say one thing you love about Papa.","पापा की एक बात बताओ जो तुम्हें बहुत पसंद है।","ಅಪ್ಪನಲ್ಲಿ ನಿನಗೆ ಇಷ್ಟವಾದ ಒಂದು ವಿಷಯ ಹೇಳು."],
+["Parents: when did your child make you very proud?","माता-पिता: बच्चे पर आपको कब बहुत गर्व हुआ?","ಪೋಷಕರೇ: ಮಗುವಿನ ಬಗ್ಗೆ ಯಾವಾಗ ತುಂಬಾ ಹೆಮ್ಮೆ ಆಯಿತು?"],
+["What do you want to be when you grow up?","बड़े होकर तुम क्या बनना चाहते हो?","ಬೆಳೆದ ಮೇಲೆ ಏನಾಗಬೇಕು ಅಂತ ಆಸೆ?"],
+["What should the family do together this Sunday?","इस रविवार पूरा परिवार साथ में क्या करे?","ಈ ಭಾನುವಾರ ಕುಟುಂಬದವರೆಲ್ಲ ಜೊತೆಯಾಗಿ ಏನು ಮಾಡೋಣ?"],
+["How can you help someone at this table this week?","इस हफ़्ते तुम यहाँ बैठे किसी की मदद कैसे करोगे?","ಈ ವಾರ ಇಲ್ಲಿರುವವರಿಗೆ ನೀನು ಹೇಗೆ ಸಹಾಯ ಮಾಡುತ್ತೀಯ?"],
+["Give everyone at the table one kind word.","टेबल पर सबके लिए एक प्यारा शब्द बोलो।","ಟೇಬಲ್‌ನಲ್ಲಿರುವ ಎಲ್ಲರಿಗೂ ಒಂದೊಂದು ಒಳ್ಳೆಯ ಮಾತು ಹೇಳು."]
+]]
+};
+
+/* 50 more questions per deck */
+Q.couple[0].push(...[["What is the funniest thing we ever argued about?", "हमारी सबसे मज़ेदार बहस किस बात पर हुई थी?", "ನಮ್ಮ ಅತ್ಯಂತ ತಮಾಷೆಯ ವಾದ ಯಾವ ವಿಷಯಕ್ಕೆ ಆಗಿತ್ತು?"], ["If I were a dish, what would you name me?", "अगर मैं कोई पकवान होऊँ तो उसका क्या नाम रखोगे?", "ನಾನು ಒಂದು ತಿಂಡಿ ಆಗಿದ್ದರೆ ಅದಕ್ಕೆ ಯಾವ ಹೆಸರು ಇಡುತ್ತೀಯ?"], ["Describe how I act when I am hungry, in three words.", "भूख लगने पर मेरा हाल कैसा होता है? तीन शब्दों में बताओ।", "ನನಗೆ ಹಸಿವಾದಾಗ ನನ್ನ ಪರಿಸ್ಥಿತಿ ಹೇಗಿರುತ್ತದೆ? ಮೂರು ಪದಗಳಲ್ಲಿ ಹೇಳು."], ["If we had a cooking show together, what would it be called?", "अगर हम दोनों का कुकिंग शो हो तो उसका नाम क्या होगा?", "ನಾವಿಬ್ಬರದ್ದು ಅಡುಗೆ ಶೋ ಇದ್ದರೆ ಅದರ ಹೆಸರೇನು?"], ["What is the silliest thing you have googled because of me?", "मेरी वजह से तुमने सबसे अजीब चीज़ क्या गूगल की है?", "ನನ್ನಿಂದಾಗಿ ನೀನು ಗೂಗಲ್‌ನಲ್ಲಿ ಹುಡುಕಿದ ಅತ್ಯಂತ ವಿಚಿತ್ರ ವಿಷಯ ಯಾವುದು?"], ["Which of my sayings do you now say without noticing?", "मेरी कौन-सी बात अब तुम बिना ध्यान दिए बोलने लगे हो?", "ನನ್ನ ಯಾವ ಮಾತನ್ನು ನೀನು ಈಗ ಗೊತ್ತಿಲ್ಲದೆ ಹೇಳುತ್ತೀಯ?"], ["If we got a pet, what would its name be and how would it behave?", "हम कोई पालतू जानवर लाएँ तो उसका नाम क्या होगा और वो कैसा होगा?", "ನಾವು ಸಾಕುಪ್ರಾಣಿ ತಂದರೆ ಅದರ ಹೆಸರೇನು, ಹೇಗಿರುತ್ತದೆ?"], ["What is the worst advice I ever gave you?", "मैंने तुम्हें अब तक की सबसे ख़राब सलाह क्या दी?", "ನಾನು ನಿನಗೆ ಕೊಟ್ಟ ಅತ್ಯಂತ ಕೆಟ್ಟ ಸಲಹೆ ಯಾವುದು?"], ["Who would get us lost on a trip, and what happens next?", "सफ़र में रास्ता भटकाने की ज़्यादा संभावना किसकी है, और फिर क्या होता है?", "ಪ್ರವಾಸದಲ್ಲಿ ದಾರಿ ತಪ್ಪಿಸುವುದು ಯಾರು, ಆಮೇಲೆ ಏನಾಗುತ್ತದೆ?"], ["What would we be arguing about on our 50th anniversary?", "हमारी पचासवीं सालगिरह पर हम किस बात पर बहस कर रहे होंगे?", "ನಮ್ಮ ಐವತ್ತನೇ ವಾರ್ಷಿಕೋತ್ಸವದಲ್ಲಿ ನಾವು ಯಾವುದರ ಬಗ್ಗೆ ವಾದ ಮಾಡುತ್ತಿರುತ್ತೇವೆ?"], ["What is the funniest thing I do when I think nobody is watching?", "जब मुझे लगता है कोई नहीं देख रहा, तब मैं सबसे मज़ेदार काम क्या करता हूँ?", "ಯಾರೂ ನೋಡುತ್ತಿಲ್ಲ ಅಂದುಕೊಂಡಾಗ ನಾನು ಮಾಡುವ ಅತ್ಯಂತ ತಮಾಷೆಯ ಕೆಲಸ ಯಾವುದು?"], ["If I became famous overnight, what would I be famous for?", "अगर मैं रातोंरात मशहूर हो जाऊँ, तो किस वजह से?", "ನಾನು ಒಂದೇ ರಾತ್ರಿಯಲ್ಲಿ ಫೇಮಸ್ ಆದರೆ ಯಾವುದಕ್ಕಾಗಿ?"], ["What food combination do I love that you cannot understand?", "मेरी पसंद का सबसे अजीब खाना कौन-सा है जो तुम्हें समझ नहीं आता?", "ನನಗೆ ಇಷ್ಟವಾದ, ನಿನಗೆ ಅರ್ಥವಾಗದ ವಿಚಿತ್ರ ತಿಂಡಿ ಸಂಯೋಜನೆ ಯಾವುದು?"], ["If our friends gave a funny speech about us, what would the first line be?", "अगर हमारे दोस्त हम पर मज़ेदार भाषण दें, तो उसकी पहली लाइन क्या होगी?", "ಗೆಳೆಯರು ನಮ್ಮ ಬಗ್ಗೆ ತಮಾಷೆಯ ಭಾಷಣ ಮಾಡಿದರೆ ಮೊದಲ ಸಾಲು ಏನಿರುತ್ತದೆ?"], ["What do I do that is annoying at first, but you secretly love?", "मेरी कौन-सी बात पहले चिढ़ाती है पर अंदर से तुम्हें पसंद है?", "ನನ್ನ ಯಾವ ವಿಷಯ ಮೊದಲು ಕಿರಿಕಿರಿ ಅನ್ನಿಸಿದರೂ ಒಳಗೊಳಗೇ ಇಷ್ಟ?"], ["Which film couple are we most like, and why?", "हम दोनों किस फ़िल्मी जोड़ी जैसे हैं और क्यों?", "ನಾವಿಬ್ಬರು ಯಾವ ಸಿನಿಮಾ ಜೋಡಿಯಂತೆ, ಏಕೆ?"], ["What would you pack in five minutes for a surprise trip with me?", "मेरे साथ अचानक सफ़र पर जाना हो तो पाँच मिनट में तुम क्या पैक करोगे?", "ನನ್ನ ಜೊತೆ ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಪ್ರವಾಸಕ್ಕೆ ಹೋಗಬೇಕಾದರೆ ಐದು ನಿಮಿಷದಲ್ಲಿ ಏನು ಪ್ಯಾಕ್ ಮಾಡುತ್ತೀಯ?"]]);
+Q.couple[1].push(...[["Tell me about the moment you first felt I liked you.", "वो पल बताओ जब तुम्हें पहली बार लगा कि मैं तुम्हें पसंद हूँ।", "ನಾನು ನಿನಗೆ ಇಷ್ಟವಾಗಿದ್ದೇನೆ ಅಂತ ನಿನಗೆ ಅನ್ನಿಸಿದ ಕ್ಷಣದ ಬಗ್ಗೆ ಹೇಳು."], ["Describe our first meal together. What do you remember?", "हमारे पहले साथ वाले खाने के बारे में बताओ। क्या याद है?", "ನಾವು ಒಟ್ಟಿಗೆ ಮಾಡಿದ ಮೊದಲ ಊಟದ ಬಗ್ಗೆ ಹೇಳು. ಏನು ನೆನಪಿದೆ?"], ["Which conversation of ours do you still think about?", "हमारी कौन-सी बातचीत तुम्हें आज भी याद आती है?", "ನಮ್ಮ ಯಾವ ಮಾತುಕತೆ ನಿನಗೆ ಇನ್ನೂ ನೆನಪಾಗುತ್ತದೆ?"], ["What was the most stressful day we faced together, and how did we handle it?", "हमने साथ में सबसे तनाव वाला दिन कौन-सा झेला, और कैसे संभाला?", "ನಾವು ಜೊತೆಯಾಗಿ ಎದುರಿಸಿದ ಅತಿ ಒತ್ತಡದ ದಿನ ಯಾವುದು, ಹೇಗೆ ನಿಭಾಯಿಸಿದೆವು?"], ["Which smell, song or place brings me straight to your mind?", "कौन-सी खुशबू, गाना या जगह तुम्हें सीधे मेरी याद दिलाती है?", "ಯಾವ ಪರಿಮಳ, ಹಾಡು ಅಥವಾ ಜಾಗ ನಿನಗೆ ನೇರವಾಗಿ ನನ್ನನ್ನು ನೆನಪಿಸುತ್ತದೆ?"], ["When did we last laugh until it hurt? What was it about?", "हम आख़िरी बार इतना कब हँसे थे कि पेट दुखने लगा? बात क्या थी?", "ನಾವು ಕೊನೆಯ ಬಾರಿ ಹೊಟ್ಟೆ ನೋವಾಗುವಷ್ಟು ನಕ್ಕಿದ್ದು ಯಾವಾಗ? ಯಾವುದಕ್ಕೆ?"], ["What thoughtful thing did I do for you that I may have forgotten?", "मैंने तुम्हारे लिए सबसे सोच-समझकर क्या किया था, जो शायद मुझे याद न हो?", "ನಾನು ನಿನಗಾಗಿ ಮಾಡಿದ, ನನಗೇ ಮರೆತುಹೋಗಿರಬಹುದಾದ ಕಾಳಜಿಯ ಕೆಲಸ ಯಾವುದು?"], ["Which photo of us is your favourite, and what is its story?", "हमारी कौन-सी फ़ोटो तुम्हारी पसंदीदा है, और उसकी कहानी क्या है?", "ನಮ್ಮಿಬ್ಬರ ಯಾವ ಫೋಟೋ ನಿನಗೆ ಇಷ್ಟ, ಅದರ ಕಥೆ ಏನು?"], ["What did you think our future would look like when we first met?", "जब हम पहली बार मिले तो तुमने हमारे भविष्य के बारे में क्या सोचा था?", "ನಾವು ಮೊದಲು ಭೇಟಿಯಾದಾಗ ನಮ್ಮ ಭವಿಷ್ಯ ಹೇಗಿರಬಹುದು ಅಂತ ಅಂದುಕೊಂಡಿದ್ದೆ?"], ["Which trip of ours has a moment you will never forget?", "हमारे किस सफ़र का कोई पल तुम कभी नहीं भूलोगे?", "ನಮ್ಮ ಯಾವ ಪ್ರವಾಸದ ಒಂದು ಕ್ಷಣವನ್ನು ನೀನು ಎಂದಿಗೂ ಮರೆಯುವುದಿಲ್ಲ?"], ["When did I surprise you in a good way?", "मैंने तुम्हें कब अच्छे ढंग से चौंकाया था?", "ನಾನು ನಿನ್ನನ್ನು ಒಳ್ಳೆಯ ರೀತಿಯಲ್ಲಿ ಯಾವಾಗ ಆಶ್ಚರ್ಯಗೊಳಿಸಿದೆ?"], ["What was the first gift or message from me that you kept?", "मेरा दिया पहला तोहफ़ा या संदेश कौन-सा था जो तुमने सँभालकर रखा?", "ನನ್ನಿಂದ ಬಂದ ಯಾವ ಮೊದಲ ಉಡುಗೊರೆ ಅಥವಾ ಸಂದೇಶವನ್ನು ನೀನು ಉಳಿಸಿಕೊಂಡೆ?"], ["What did we want when we started out that we now have?", "शुरुआत में हम जो चाहते थे, उसमें से अब हमारे पास क्या है?", "ಶುರುವಿನಲ್ಲಿ ನಾವು ಬಯಸಿದ್ದರಲ್ಲಿ ಈಗ ನಮ್ಮ ಬಳಿ ಏನಿದೆ?"], ["Tell me about an ordinary day with me that felt perfect.", "मेरे साथ बिताए किसी साधारण दिन के बारे में बताओ जो परफ़ेक्ट लगा।", "ನನ್ನ ಜೊತೆ ಕಳೆದ ಯಾವುದೇ ಸಾಮಾನ್ಯ ದಿನ ಪರಿಪೂರ್ಣ ಅನ್ನಿಸಿದ್ದು ಯಾವುದು, ಹೇಳು."], ["What did we both learn the hard way?", "ऐसी कौन-सी बात है जो हम दोनों ने ठोकर खाकर सीखी?", "ನಾವಿಬ್ಬರೂ ಕಷ್ಟಪಟ್ಟು ಕಲಿತ ವಿಷಯ ಯಾವುದು?"], ["Which festival with me do you remember most?", "मेरे साथ मनाया कौन-सा त्योहार तुम्हें सबसे ज़्यादा याद है?", "ನನ್ನ ಜೊತೆ ಆಚರಿಸಿದ ಯಾವ ಹಬ್ಬ ನಿನಗೆ ಹೆಚ್ಚು ನೆನಪಿದೆ?"], ["What did your family or friends say when they first heard about me?", "तुम्हारे परिवार या दोस्तों ने मेरे बारे में पहली बार सुनकर क्या कहा था?", "ನನ್ನ ಬಗ್ಗೆ ಮೊದಲ ಬಾರಿ ಕೇಳಿದಾಗ ನಿನ್ನ ಮನೆಯವರು ಅಥವಾ ಗೆಳೆಯರು ಏನು ಹೇಳಿದರು?"]]);
+Q.couple[2].push(...[["What do I do that makes you feel loved?", "मेरी कौन-सी बात से तुम्हें प्यार का एहसास होता है?", "ನನ್ನ ಯಾವ ನಡೆ ನಿನಗೆ ಪ್ರೀತಿಯ ಅನುಭವ ಕೊಡುತ್ತದೆ?"], ["What worry do you carry that you rarely share with me?", "तुम्हारे मन की कौन-सी चिंता है जो तुम मुझसे कम बाँटते हो?", "ನೀನು ನನ್ನೊಂದಿಗೆ ಅಪರೂಪಕ್ಕೆ ಹಂಚಿಕೊಳ್ಳುವ ಯಾವ ಚಿಂತೆ ನಿನ್ನ ಮನಸ್ಸಲ್ಲಿದೆ?"], ["How would you like me to support you when you are down?", "जब तुम उदास हो तो मैं तुम्हारा साथ कैसे दूँ?", "ನೀನು ಬೇಸರದಲ್ಲಿದ್ದಾಗ ನಾನು ಹೇಗೆ ಬೆಂಬಲಿಸಲಿ?"], ["What part of our life together are you most grateful for?", "हमारे साथ के जीवन की किस बात के लिए तुम सबसे ज़्यादा आभारी हो?", "ನಮ್ಮ ಜೊತೆಯ ಬದುಕಿನ ಯಾವ ವಿಷಯಕ್ಕೆ ನೀನು ಹೆಚ್ಚು ಕೃತಜ್ಞ?"], ["What does a perfect ordinary day with me look like?", "मेरे साथ एक परफ़ेक्ट आम दिन कैसा दिखता है?", "ನನ್ನ ಜೊತೆ ಒಂದು ಪರಿಪೂರ್ಣ ಸಾಮಾನ್ಯ ದಿನ ಹೇಗಿರುತ್ತದೆ?"], ["What do you want to be braver about, with my help?", "किस बात में तुम और हिम्मत दिखाना चाहते हो, मेरी मदद से?", "ನನ್ನ ಸಹಾಯದಿಂದ ಯಾವ ವಿಷಯದಲ್ಲಿ ನೀನು ಇನ್ನೂ ಧೈರ್ಯ ತೋರಿಸಬೇಕು ಅಂತ ಅನ್ನಿಸುತ್ತದೆ?"], ["What would you like us to talk about more often?", "तुम चाहते हो कि हम किस बारे में ज़्यादा बात करें?", "ನಾವು ಯಾವ ವಿಷಯದ ಬಗ್ಗೆ ಹೆಚ್ಚು ಮಾತಾಡಬೇಕು ಅಂತ ನಿನಗೆ ಅನ್ನಿಸುತ್ತದೆ?"], ["What did you learn about love from your parents or elders?", "अपने माता-पिता या बड़ों को देखकर तुमने प्यार के बारे में क्या सीखा?", "ನಿನ್ನ ತಂದೆ-ತಾಯಿ ಅಥವಾ ಹಿರಿಯರನ್ನು ನೋಡಿ ಪ್ರೀತಿಯ ಬಗ್ಗೆ ಏನು ಕಲಿತೆ?"], ["What small thing could I do each week that would mean a lot to you?", "मैं हर हफ़्ते कौन-सी छोटी चीज़ करूँ जो तुम्हारे लिए बहुत मायने रखे?", "ನಾನು ಪ್ರತಿ ವಾರ ಮಾಡಬಹುದಾದ ಯಾವ ಸಣ್ಣ ಕೆಲಸ ನಿನಗೆ ತುಂಬಾ ಅರ್ಥಪೂರ್ಣ?"], ["When do you feel most like yourself with me?", "मेरे साथ तुम कब सबसे ज़्यादा खुद जैसे महसूस करते हो?", "ನನ್ನ ಜೊತೆ ನೀನು ಯಾವಾಗ ತುಂಬಾ ನೀನಾಗಿರುತ್ತೀಯ?"], ["What is a dream we have not spoken about yet?", "कौन-सा सपना है जिसके बारे में हमने अभी तक बात नहीं की?", "ನಾವು ಇನ್ನೂ ಮಾತಾಡದ ಒಂದು ಕನಸು ಯಾವುದು?"], ["How have we grown together in the last year?", "पिछले एक साल में हम साथ में कैसे बढ़े हैं?", "ಕಳೆದ ವರ್ಷದಲ್ಲಿ ನಾವು ಜೊತೆಯಾಗಿ ಹೇಗೆ ಬೆಳೆದಿದ್ದೇವೆ?"], ["What do you hope we are still doing together in twenty years?", "बीस साल बाद भी तुम हमें साथ में क्या करता देखना चाहते हो?", "ಇಪ್ಪತ್ತು ವರ್ಷಗಳ ನಂತರವೂ ನಾವು ಜೊತೆಯಾಗಿ ಏನು ಮಾಡುತ್ತಿರಬೇಕು ಅಂತ ನೀನು ಬಯಸುತ್ತೀಯ?"], ["What do you admire in how I handle hard times?", "मुश्किल वक़्त में मेरे संभालने के तरीके की कौन-सी बात तुम्हें अच्छी लगती है?", "ಕಷ್ಟದ ಸಮಯವನ್ನು ನಾನು ನಿಭಾಯಿಸುವ ರೀತಿಯಲ್ಲಿ ನೀನು ಮೆಚ್ಚುವ ವಿಷಯ ಯಾವುದು?"], ["What could I do to make our home feel even warmer?", "हमारे घर में और अपनापन लाने के लिए मैं क्या करूँ?", "ನಮ್ಮ ಮನೆ ಇನ್ನೂ ಆತ್ಮೀಯವಾಗಿರಲು ನಾನು ಏನು ಮಾಡಲಿ?"], ["If you could tell me one thing without feeling shy, what would it be?", "अगर बिना झिझक मुझसे कुछ कह सको, तो क्या कहोगे?", "ನಾಚಿಕೆ ಇಲ್ಲದೆ ನನಗೆ ಒಂದು ಮಾತು ಹೇಳಬಹುದಾದರೆ ಏನು ಹೇಳುತ್ತೀಯ?"]]);
+Q.family[0].push(...[["Who in our family tells the same story again and again, and what is it?", "हमारे परिवार में कौन एक ही क़िस्सा बार-बार सुनाता है, और वो क्या है?", "ನಮ್ಮ ಮನೆಯಲ್ಲಿ ಒಂದೇ ಕಥೆಯನ್ನು ಮತ್ತೆ ಮತ್ತೆ ಹೇಳುವವರು ಯಾರು, ಆ ಕಥೆ ಏನು?"], ["What should our family WhatsApp group honestly be named?", "हमारे परिवार के व्हाट्सऐप ग्रुप का सच्चा नाम क्या होना चाहिए?", "ನಮ್ಮ ಕುಟುಂಬದ ವಾಟ್ಸಾಪ್ ಗುಂಪಿಗೆ ನಿಜವಾದ ಹೆಸರು ಏನಿರಬೇಕು?"], ["Who gives the funniest excuse when they are late?", "देर होने पर सबसे मज़ेदार बहाना कौन बनाता है?", "ತಡವಾದಾಗ ಅತ್ಯಂತ ತಮಾಷೆಯ ನೆಪ ಹೇಳುವವರು ಯಾರು?"], ["What is the funniest thing someone said at a family function?", "किसी पारिवारिक समारोह में सबसे मज़ेदार बात किसने कही थी?", "ಕುಟುಂಬದ ಕಾರ್ಯಕ್ರಮದಲ್ಲಿ ಯಾರೋ ಹೇಳಿದ ಅತ್ಯಂತ ತಮಾಷೆಯ ಮಾತು ಯಾವುದು?"], ["If each of us were a vegetable or a spice, who would be which?", "अगर हममें से हर कोई कोई सब्ज़ी या मसाला होता, तो कौन क्या होता?", "ನಮ್ಮಲ್ಲಿ ಪ್ರತಿಯೊಬ್ಬರೂ ತರಕಾರಿ ಅಥವಾ ಮಸಾಲೆ ಆಗಿದ್ದರೆ ಯಾರು ಯಾವುದು?"], ["What is the funniest thing that happened while cooking at home?", "घर में खाना बनाते समय सबसे मज़ेदार घटना कौन-सी हुई?", "ಮನೆಯಲ್ಲಿ ಅಡುಗೆ ಮಾಡುವಾಗ ಆದ ಅತ್ಯಂತ ತಮಾಷೆಯ ಘಟನೆ ಯಾವುದು?"], ["Who would be worst at keeping a secret, and why?", "राज़ छुपाने में सबसे कमज़ोर कौन है, और क्यों?", "ರಹಸ್ಯ ಕಾಪಾಡುವುದರಲ್ಲಿ ಅತ್ಯಂತ ದುರ್ಬಲರು ಯಾರು, ಏಕೆ?"], ["What family rule did nobody write down but everyone follows?", "घर का कौन-सा नियम किसी ने लिखा नहीं पर सब मानते हैं?", "ಯಾರೂ ಬರೆಯದಿದ್ದರೂ ಎಲ್ಲರೂ ಪಾಲಿಸುವ ಮನೆಯ ನಿಯಮ ಯಾವುದು?"], ["If we went on a game show, who would lead and who would cause trouble?", "अगर हमारा परिवार गेम शो में जाए तो कप्तान कौन होगा और गड़बड़ कौन करेगा?", "ನಮ್ಮ ಕುಟುಂಬ ಗೇಮ್ ಶೋಗೆ ಹೋದರೆ ನಾಯಕ ಯಾರು, ಗಲಾಟೆ ಮಾಡುವವರು ಯಾರು?"], ["Who is best at pretending to be busy?", "काम में व्यस्त होने का नाटक सबसे अच्छा कौन करता है?", "ಬ್ಯುಸಿ ಇರುವಂತೆ ನಟಿಸುವುದರಲ್ಲಿ ಯಾರು ಪರಿಣತರು?"], ["What is the funniest nickname in our family, and how did it start?", "हमारे घर में किसी का सबसे मज़ेदार घरेलू नाम क्या है, और कैसे पड़ा?", "ನಮ್ಮ ಮನೆಯಲ್ಲಿ ಯಾರಿಗಾದರೂ ಇರುವ ಅತ್ಯಂತ ತಮಾಷೆಯ ಅಡ್ಡಹೆಸರು ಯಾವುದು, ಹೇಗೆ ಬಂತು?"], ["What would happen if the power went off in the middle of a big family dinner?", "बड़े पारिवारिक खाने के बीच बिजली चली जाए तो क्या होगा?", "ದೊಡ್ಡ ಕುಟುಂಬ ಊಟದ ಸಮಯದಲ್ಲಿ ಕರೆಂಟ್ ಹೋದರೆ ಏನಾಗುತ್ತದೆ?"], ["Who has the strangest sleeping habit in the family?", "परिवार में सोने की सबसे अजीब आदत किसकी है?", "ಕುಟುಂಬದಲ್ಲಿ ನಿದ್ದೆ ಮಾಡುವ ಅತ್ಯಂತ ವಿಚಿತ್ರ ಅಭ್ಯಾಸ ಯಾರದು?"], ["What is the silliest thing we ever fought over as a family?", "हमारे परिवार में सबसे बेवकूफ़ी भरी लड़ाई किस बात पर हुई थी?", "ನಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ ಅತ್ಯಂತ ಪೆದ್ದು ಜಗಳ ಯಾವುದಕ್ಕೆ ಆಗಿತ್ತು?"], ["If our home had a theme song, which one would it be?", "हमारे घर का थीम सॉन्ग कौन-सा होगा?", "ನಮ್ಮ ಮನೆಗೆ ಥೀಮ್ ಹಾಡು ಇದ್ದರೆ ಯಾವುದು?"], ["If we won a lottery today, what would each person here do first?", "आज लॉटरी लग जाए तो यहाँ हर कोई सबसे पहले क्या करेगा?", "ಇಂದು ಲಾಟರಿ ಹೊಡೆದರೆ ಇಲ್ಲಿರುವ ಪ್ರತಿಯೊಬ್ಬರೂ ಮೊದಲು ಏನು ಮಾಡುತ್ತಾರೆ?"], ["Who is the best mimic in the family? Ask them to do one.", "परिवार में नकल सबसे अच्छी कौन उतारता है? उनसे करवाओ।", "ಕುಟುಂಬದಲ್ಲಿ ಅನುಕರಣೆ ಚೆನ್ನಾಗಿ ಮಾಡುವವರು ಯಾರು? ಒಂದು ಮಾಡಿಸಿ."]]);
+Q.family[1].push(...[["What is your earliest memory of our home?", "हमारे घर की आपकी सबसे पुरानी याद कौन-सी है?", "ನಮ್ಮ ಮನೆಯ ಬಗ್ಗೆ ನಿಮ್ಮ ಅತಿ ಹಳೆಯ ನೆನಪು ಯಾವುದು?"], ["Which family wedding or function do you remember best, and why?", "परिवार की कौन-सी शादी या समारोह आपको सबसे अच्छा याद है, और क्यों?", "ಕುಟುಂಬದ ಯಾವ ಮದುವೆ ಅಥವಾ ಕಾರ್ಯಕ್ರಮ ನಿಮಗೆ ಚೆನ್ನಾಗಿ ನೆನಪಿದೆ, ಏಕೆ?"], ["What did our home smell like on a festival morning?", "त्योहार की सुबह हमारे घर में कैसी खुशबू आती थी?", "ಹಬ್ಬದ ಬೆಳಿಗ್ಗೆ ನಮ್ಮ ಮನೆಯಲ್ಲಿ ಯಾವ ಪರಿಮಳ ಇರುತ್ತಿತ್ತು?"], ["Elders: how did you spend an evening with no TV or phone?", "बड़ों से: बिना टीवी और फ़ोन के आप शाम कैसे बिताते थे?", "ಹಿರಿಯರೇ: ಟಿವಿ, ಫೋನ್ ಇಲ್ಲದ ದಿನಗಳಲ್ಲಿ ಸಂಜೆ ಹೇಗೆ ಕಳೆಯುತ್ತಿದ್ದಿರಿ?"], ["Which family recipe must never be lost?", "हमारे परिवार की कौन-सी रेसिपी कभी खोनी नहीं चाहिए?", "ನಮ್ಮ ಕುಟುಂಬದ ಯಾವ ಅಡುಗೆ ವಿಧಾನ ಎಂದಿಗೂ ಕಳೆದುಹೋಗಬಾರದು?"], ["Tell about a hard time when the whole family stood together.", "कोई ऐसा मुश्किल समय बताइए जब पूरा परिवार एक साथ खड़ा हुआ।", "ಕಷ್ಟದ ಸಮಯದಲ್ಲಿ ಇಡೀ ಕುಟುಂಬ ಒಂದಾಗಿ ನಿಂತ ಒಂದು ಸಂದರ್ಭ ಹೇಳಿ."], ["Who taught you something important, and what was it?", "आपको किसने कोई ज़रूरी बात सिखाई, और वो क्या थी?", "ನಿಮಗೆ ಮುಖ್ಯವಾದ ಪಾಠ ಕಲಿಸಿದವರು ಯಾರು, ಅದು ಏನು?"], ["Which house, street or village from our past would you love to visit again?", "हमारे अतीत का कौन-सा घर, गली या गाँव आप फिर देखना चाहेंगे?", "ನಮ್ಮ ಹಿಂದಿನ ಯಾವ ಮನೆ, ಬೀದಿ ಅಥವಾ ಊರಿಗೆ ಮತ್ತೆ ಹೋಗಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"], ["What was the best holiday you had as a child?", "बचपन की आपकी सबसे अच्छी छुट्टी कौन-सी थी?", "ಬಾಲ್ಯದ ನಿಮ್ಮ ಅತ್ಯುತ್ತಮ ರಜೆ ಯಾವುದು?"], ["When this year did you feel our family was lucky?", "इस साल कौन-सा पल था जब आपको लगा कि हमारा परिवार भाग्यशाली है?", "ಈ ವರ್ಷ ನಮ್ಮ ಕುಟುಂಬ ಅದೃಷ್ಟಶಾಲಿ ಅಂತ ನಿಮಗೆ ಅನ್ನಿಸಿದ ಕ್ಷಣ ಯಾವುದು?"], ["What did you want to become when you were ten?", "दस साल की उम्र में आप क्या बनना चाहते थे?", "ಹತ್ತು ವರ್ಷದವರಾಗಿದ್ದಾಗ ನೀವು ಏನಾಗಬೇಕೆಂದು ಬಯಸಿದ್ದಿರಿ?"], ["What is the oldest thing in our home, and what is its story?", "हमारे घर की सबसे पुरानी चीज़ कौन-सी है, और उसकी कहानी क्या है?", "ನಮ್ಮ ಮನೆಯ ಅತ್ಯಂತ ಹಳೆಯ ವಸ್ತು ಯಾವುದು, ಅದರ ಕಥೆ ಏನು?"], ["Which relative's visit did you wait for most as a child?", "बचपन में आप किस रिश्तेदार के आने का सबसे ज़्यादा इंतज़ार करते थे?", "ಬಾಲ್ಯದಲ್ಲಿ ಯಾವ ಸಂಬಂಧಿ ಬರುವುದನ್ನು ನೀವು ಹೆಚ್ಚು ಕಾಯುತ್ತಿದ್ದಿರಿ?"], ["What was the proudest day of your life so far?", "अब तक आपके जीवन का सबसे गर्व वाला दिन कौन-सा था?", "ಇದುವರೆಗಿನ ನಿಮ್ಮ ಬದುಕಿನ ಅತ್ಯಂತ ಹೆಮ್ಮೆಯ ದಿನ ಯಾವುದು?"], ["What did we do as a family that you wish we could repeat?", "हमने परिवार के साथ क्या किया था जिसे आप फिर से करना चाहेंगे?", "ನಾವು ಕುಟುಂಬವಾಗಿ ಮಾಡಿದ ಯಾವುದನ್ನು ಮತ್ತೆ ಮಾಡಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"], ["How did a neighbour or friend once help our family?", "किसी पड़ोसी या दोस्त ने हमारे परिवार की कब और कैसे मदद की थी?", "ನೆರೆಯವರು ಅಥವಾ ಗೆಳೆಯರು ನಮ್ಮ ಕುಟುಂಬಕ್ಕೆ ಯಾವಾಗ, ಹೇಗೆ ಸಹಾಯ ಮಾಡಿದ್ದರು?"], ["Which song or film reminds you of home?", "कौन-सा गाना या फ़िल्म आपको घर की याद दिलाती है?", "ಯಾವ ಹಾಡು ಅಥವಾ ಸಿನಿಮಾ ನಿಮಗೆ ಮನೆಯನ್ನು ನೆನಪಿಸುತ್ತದೆ?"]]);
+Q.family[2].push(...[["What have you always wanted to tell someone here?", "यहाँ किसी से आप हमेशा से क्या कहना चाहते थे?", "ಇಲ್ಲಿರುವ ಯಾರಿಗಾದರೂ ನೀವು ಯಾವಾಗಲೂ ಹೇಳಬೇಕೆಂದುಕೊಂಡ ಮಾತು ಯಾವುದು?"], ["What did your parents or grandparents sacrifice that you now understand?", "आपके माता-पिता या दादा-दादी ने जो त्याग किया, उसे आज आप कैसे समझते हैं?", "ನಿಮ್ಮ ತಂದೆ-ತಾಯಿ ಅಥವಾ ಅಜ್ಜ-ಅಜ್ಜಿ ಮಾಡಿದ ಯಾವ ತ್ಯಾಗ ನಿಮಗೆ ಈಗ ಅರ್ಥವಾಗಿದೆ?"], ["What does the word 'home' mean to you?", "आपके लिए 'घर' शब्द का क्या मतलब है?", "ನಿಮಗೆ 'ಮನೆ' ಅನ್ನುವ ಪದದ ಅರ್ಥ ಏನು?"], ["Which value of our family do you want to pass to the next generation?", "हमारे परिवार का कौन-सा मूल्य आप अगली पीढ़ी को देना चाहते हैं?", "ನಮ್ಮ ಕುಟುಂಬದ ಯಾವ ಮೌಲ್ಯವನ್ನು ಮುಂದಿನ ಪೀಳಿಗೆಗೆ ಕೊಡಬೇಕು ಅಂತ ನೀವು ಬಯಸುತ್ತೀರಿ?"], ["Who here do you wish you talked with more, and what would you ask?", "यहाँ किससे आप ज़्यादा बात करना चाहते हैं, और उनसे क्या पूछेंगे?", "ಇಲ್ಲಿ ಯಾರೊಂದಿಗೆ ನೀವು ಹೆಚ್ಚು ಮಾತಾಡಬೇಕು ಅಂತ ಬಯಸುತ್ತೀರಿ, ಅವರನ್ನು ಏನು ಕೇಳುತ್ತೀರಿ?"], ["What gives you strength when life feels heavy?", "जब ज़िंदगी भारी लगे तो आपको हिम्मत किससे मिलती है?", "ಬದುಕು ಭಾರವೆನಿಸಿದಾಗ ನಿಮಗೆ ಶಕ್ತಿ ಯಾವುದರಿಂದ ಸಿಗುತ್ತದೆ?"], ["What small kindness from someone here do you still remember?", "यहाँ किसी की कोई छोटी-सी भलाई आपको आज भी याद है?", "ಇಲ್ಲಿರುವವರು ನಿಮಗೆ ಮಾಡಿದ ಯಾವ ಸಣ್ಣ ಒಳ್ಳೆಯತನ ನಿಮಗೆ ಇನ್ನೂ ನೆನಪಿದೆ?"], ["What do you hope this family looks like in ten years?", "दस साल बाद आप इस परिवार को कैसा देखना चाहते हैं?", "ಹತ್ತು ವರ್ಷಗಳ ನಂತರ ಈ ಕುಟುಂಬ ಹೇಗಿರಬೇಕು ಅಂತ ನೀವು ಬಯಸುತ್ತೀರಿ?"], ["Which tradition of ours means the most to you, and why?", "हमारी कौन-सी परंपरा आपके लिए सबसे ख़ास है, और क्यों?", "ನಮ್ಮ ಯಾವ ಸಂಪ್ರದಾಯ ನಿಮಗೆ ಅತಿ ಮುಖ್ಯ, ಏಕೆ?"], ["What did you learn from the youngest person here?", "यहाँ सबसे छोटे व्यक्ति से आपने क्या सीखा?", "ಇಲ್ಲಿರುವ ಅತಿ ಕಿರಿಯರಿಂದ ನೀವು ಏನು ಕಲಿತಿರಿ?"], ["What did you learn from the eldest person here?", "यहाँ सबसे बड़े व्यक्ति से आपने क्या सीखा?", "ಇಲ್ಲಿರುವ ಅತಿ ಹಿರಿಯರಿಂದ ನೀವು ಏನು ಕಲಿತಿರಿ?"], ["When did you feel most understood by this family?", "इस परिवार में आपको कब सबसे ज़्यादा समझा गया महसूस हुआ?", "ಈ ಕುಟುಂಬದಲ್ಲಿ ನಿಮ್ಮನ್ನು ಯಾವಾಗ ಹೆಚ್ಚು ಅರ್ಥಮಾಡಿಕೊಂಡರು ಅನ್ನಿಸಿತು?"], ["What do you count as a blessing in our family?", "हमारे परिवार में आप किस बात को अपना सौभाग्य मानते हैं?", "ನಮ್ಮ ಕುಟುಂಬದಲ್ಲಿ ನೀವು ಯಾವುದನ್ನು ಭಾಗ್ಯವೆಂದು ಭಾವಿಸುತ್ತೀರಿ?"], ["If you could give the family one piece of advice, what would it be?", "अगर आप परिवार को एक सलाह दे सकें, तो वो क्या होगी?", "ಕುಟುಂಬಕ್ಕೆ ಒಂದು ಸಲಹೆ ಕೊಡಬಹುದಾದರೆ ಅದು ಏನು?"], ["What would make our family dinners even better?", "हमारे पारिवारिक खाने को और बेहतर क्या बना सकता है?", "ನಮ್ಮ ಕುಟುಂಬದ ಊಟವನ್ನು ಇನ್ನೂ ಚೆನ್ನಾಗಿ ಮಾಡಲು ಏನು ಬೇಕು?"], ["What would you like each person here to remember about you?", "आप चाहते हैं कि यहाँ हर कोई आपके बारे में क्या याद रखे?", "ಇಲ್ಲಿರುವ ಪ್ರತಿಯೊಬ್ಬರೂ ನಿಮ್ಮ ಬಗ್ಗೆ ಏನನ್ನು ನೆನಪಿಟ್ಟುಕೊಳ್ಳಬೇಕು ಅಂತ ಬಯಸುತ್ತೀರಿ?"]]);
+Q.friends[0].push(...[["What is the most embarrassing thing that happened to us together?", "हमारे साथ हुई सबसे शर्मनाक घटना कौन-सी थी?", "ನಾವು ಜೊತೆಯಲ್ಲಿದ್ದಾಗ ಆದ ಅತ್ಯಂತ ಮುಜುಗರದ ಘಟನೆ ಯಾವುದು?"], ["If we started a business together, what would it be and who does what?", "अगर हम साथ में बिज़नेस शुरू करें तो क्या होगा और किसका क्या काम होगा?", "ನಾವು ಜೊತೆಯಾಗಿ ವ್ಯಾಪಾರ ಶುರು ಮಾಡಿದರೆ ಏನು, ಯಾರು ಏನು ಮಾಡುತ್ತಾರೆ?"], ["Who would be the first to cry in a sad movie?", "दुखभरी फ़िल्म में सबसे पहले कौन रोएगा?", "ದುಃಖದ ಸಿನಿಮಾದಲ್ಲಿ ಮೊದಲು ಅಳುವವರು ಯಾರು?"], ["What would our group's reality show be called?", "हमारे ग्रुप के रियलिटी शो का नाम क्या होगा?", "ನಮ್ಮ ಗುಂಪಿನ ರಿಯಾಲಿಟಿ ಶೋಗೆ ಯಾವ ಹೆಸರು?"], ["Who spends the most time on their phone, and doing what?", "फ़ोन पर सबसे ज़्यादा समय कौन बिताता है, और क्या करता है?", "ಫೋನ್‌ನಲ್ಲಿ ಹೆಚ್ಚು ಸಮಯ ಕಳೆಯುವವರು ಯಾರು, ಏನು ಮಾಡುತ್ತಾರೆ?"], ["What is the worst haircut, outfit or selfie any of us has had?", "हम में से किसी का सबसे ख़राब हेयरकट, कपड़े या सेल्फ़ी कौन-सी रही?", "ನಮ್ಮಲ್ಲಿ ಯಾರದಾದರೂ ಅತ್ಯಂತ ಕೆಟ್ಟ ಕೇಶಶೈಲಿ, ಬಟ್ಟೆ ಅಥವಾ ಸೆಲ್ಫಿ ಯಾವುದು?"], ["If we were stuck on an island, who would be useful and who would be trouble?", "अगर हम किसी द्वीप पर फँस जाएँ तो काम का कौन और मुसीबत कौन?", "ನಾವು ದ್ವೀಪದಲ್ಲಿ ಸಿಕ್ಕಿಹಾಕಿಕೊಂಡರೆ ಉಪಯೋಗಕ್ಕೆ ಬರುವವರು ಯಾರು, ತೊಂದರೆ ಕೊಡುವವರು ಯಾರು?"], ["What is the funniest lie any of us told our parents?", "हम में से किसी ने अपने माता-पिता से सबसे मज़ेदार झूठ क्या बोला था?", "ನಮ್ಮಲ್ಲಿ ಯಾರಾದರೂ ಪೋಷಕರಿಗೆ ಹೇಳಿದ ಅತ್ಯಂತ ತಮಾಷೆಯ ಸುಳ್ಳು ಯಾವುದು?"], ["Who is the most dramatic person here, and when?", "यहाँ सबसे ज़्यादा ड्रामा कौन करता है, और कब?", "ಇಲ್ಲಿ ಹೆಚ್ಚು ನಾಟಕ ಮಾಡುವವರು ಯಾರು, ಯಾವಾಗ?"], ["What do we always order, and who eats the last piece?", "हम हमेशा क्या ऑर्डर करते हैं, और आख़िरी टुकड़ा कौन खाता है?", "ನಾವು ಯಾವಾಗಲೂ ಏನು ಆರ್ಡರ್ ಮಾಡುತ್ತೇವೆ, ಕೊನೆಯ ತುಂಡು ಯಾರು ತಿನ್ನುತ್ತಾರೆ?"], ["What is the most-used sticker or word in our group chat?", "हमारे ग्रुप चैट का सबसे ज़्यादा इस्तेमाल होने वाला स्टिकर या शब्द क्या होगा?", "ನಮ್ಮ ಗುಂಪು ಚಾಟ್‌ನಲ್ಲಿ ಹೆಚ್ಚು ಬಳಸುವ ಸ್ಟಿಕ್ಕರ್ ಅಥವಾ ಪದ ಯಾವುದು?"], ["If we made a film about our friendship, what would the poster say?", "हमारी दोस्ती पर फ़िल्म बने तो पोस्टर पर क्या लिखा होगा?", "ನಮ್ಮ ಗೆಳೆತನದ ಬಗ್ಗೆ ಸಿನಿಮಾ ಮಾಡಿದರೆ ಪೋಸ್ಟರ್‌ನಲ್ಲಿ ಏನು ಬರೆದಿರುತ್ತದೆ?"], ["What is the craziest plan we made after midnight?", "आधी रात के बाद हमने सबसे पागलपन भरा कौन-सा प्लान बनाया था?", "ಮಧ್ಯರಾತ್ರಿ ನಂತರ ನಾವು ಮಾಡಿದ ಅತ್ಯಂತ ಹುಚ್ಚು ಯೋಜನೆ ಯಾವುದು?"], ["Who would win a talent show here, and with what talent?", "यहाँ टैलेंट शो कौन जीतेगा, और किस हुनर से?", "ಇಲ್ಲಿ ಪ್ರತಿಭಾ ಪ್ರದರ್ಶನ ಯಾರು ಗೆಲ್ಲುತ್ತಾರೆ, ಯಾವ ಪ್ರತಿಭೆಯಿಂದ?"], ["What does one of us do that never changes?", "हममें से किसी की कौन-सी आदत कभी नहीं बदलती?", "ನಮ್ಮಲ್ಲಿ ಒಬ್ಬರ ಯಾವ ಅಭ್ಯಾಸ ಎಂದಿಗೂ ಬದಲಾಗುವುದಿಲ್ಲ?"], ["Who would be the best and the worst driver among us?", "हम में सबसे अच्छा और सबसे ख़राब ड्राइवर कौन होगा?", "ನಮ್ಮಲ್ಲಿ ಅತ್ಯುತ್ತಮ ಮತ್ತು ಅತ್ಯಂತ ಕೆಟ್ಟ ಚಾಲಕ ಯಾರು?"], ["Who would become a politician, and what would their slogan be?", "हम में से कौन नेता बनेगा, और उसका नारा क्या होगा?", "ನಮ್ಮಲ್ಲಿ ಯಾರು ರಾಜಕಾರಣಿ ಆಗುತ್ತಾರೆ, ಅವರ ಘೋಷಣೆ ಏನು?"]]);
+Q.friends[1].push(...[["How did our friendship first begin?", "हमारी दोस्ती पहली बार कैसे शुरू हुई?", "ನಮ್ಮ ಗೆಳೆತನ ಮೊದಲು ಹೇಗೆ ಶುರುವಾಯಿತು?"], ["What was the best trip we ever took together?", "हमारी साथ की सबसे अच्छी ट्रिप कौन-सी थी?", "ನಾವು ಜೊತೆಯಾಗಿ ಮಾಡಿದ ಅತ್ಯುತ್ತಮ ಪ್ರವಾಸ ಯಾವುದು?"], ["Tell about a time we were in trouble together and how we got out.", "कोई ऐसा वक़्त बताओ जब हम साथ में मुसीबत में थे और कैसे निकले।", "ನಾವು ಜೊತೆಯಾಗಿ ತೊಂದರೆಯಲ್ಲಿ ಸಿಲುಕಿ ಹೇಗೆ ಹೊರಬಂದೆವು ಎಂಬುದನ್ನು ಹೇಳು."], ["What was the best surprise anyone here planned for another?", "यहाँ किसी ने किसी के लिए सबसे अच्छा सरप्राइज़ क्या प्लान किया था?", "ಇಲ್ಲಿ ಯಾರಾದರೂ ಇನ್ನೊಬ್ಬರಿಗಾಗಿ ಯೋಜಿಸಿದ ಅತ್ಯುತ್ತಮ ಸರ್ಪ್ರೈಸ್ ಯಾವುದು?"], ["Which exam, college or school day do you remember with us?", "हमारे साथ का कौन-सा परीक्षा, कॉलेज या स्कूल वाला दिन तुम्हें याद है?", "ನಮ್ಮ ಜೊತೆಯ ಯಾವ ಪರೀಕ್ಷೆ, ಕಾಲೇಜು ಅಥವಾ ಶಾಲೆಯ ದಿನ ನಿನಗೆ ನೆನಪಿದೆ?"], ["Which place do we keep going back to, and why?", "हम बार-बार किस जगह जाते हैं, और क्यों?", "ನಾವು ಮತ್ತೆ ಮತ್ತೆ ಹೋಗುವ ಜಾಗ ಯಾವುದು, ಏಕೆ?"], ["What did a friend here do for you when you were down?", "जब तुम उदास थे तब यहाँ किसी दोस्त ने तुम्हारे लिए सबसे अच्छा क्या किया?", "ನೀನು ಬೇಸರದಲ್ಲಿದ್ದಾಗ ಇಲ್ಲಿರುವ ಗೆಳೆಯರು ಮಾಡಿದ ಅತ್ಯುತ್ತಮ ಕೆಲಸ ಯಾವುದು?"], ["Which night did we stay up talking, and about what?", "कौन-सी रात हम जागकर बातें करते रहे, और किस बारे में?", "ನಾವು ರಾತ್ರಿಯಿಡೀ ಎಚ್ಚರವಿದ್ದು ಮಾತಾಡಿದ ದಿನ ಯಾವುದು, ಏನು ಮಾತಾಡಿದೆವು?"], ["Which birthday or celebration of ours was the most fun?", "हमारा कौन-सा जन्मदिन या जश्न सबसे मज़ेदार था?", "ನಮ್ಮ ಯಾವ ಹುಟ್ಟುಹಬ್ಬ ಅಥವಾ ಸಂಭ್ರಮ ತುಂಬಾ ಮಜವಾಗಿತ್ತು?"], ["How have we each changed since we first met?", "जब हम पहली बार मिले थे तब से हममें से हर कोई कैसे बदला है?", "ನಾವು ಮೊದಲು ಭೇಟಿಯಾದ ನಂತರ ನಮ್ಮಲ್ಲಿ ಪ್ರತಿಯೊಬ್ಬರೂ ಹೇಗೆ ಬದಲಾಗಿದ್ದೇವೆ?"], ["What did you learn from one of us?", "तुमने हम में से किसी से क्या सीखा?", "ನಮ್ಮಲ್ಲಿ ಒಬ್ಬರಿಂದ ನೀನು ಏನು ಕಲಿತೆ?"], ["What was the best meal we ever shared, and where?", "हमने साथ में सबसे बढ़िया खाना कहाँ खाया था?", "ನಾವು ಜೊತೆಯಾಗಿ ಮಾಡಿದ ಅತ್ಯುತ್ತಮ ಊಟ ಎಲ್ಲಿ?"], ["Tell about a time we almost missed a bus, train or exam.", "कोई ऐसा वक़्त बताओ जब हमारी बस, ट्रेन या परीक्षा छूटते-छूटते बची।", "ನಮ್ಮ ಬಸ್, ರೈಲು ಅಥವಾ ಪರೀಕ್ಷೆ ಕೈತಪ್ಪುವ ಹಂತದಲ್ಲಿದ್ದ ಸಂದರ್ಭ ಹೇಳು."], ["Which photo of us always makes you smile?", "हमारी कौन-सी फ़ोटो देखकर तुम हमेशा मुस्कुरा देते हो?", "ನಮ್ಮ ಯಾವ ಫೋಟೋ ನೋಡಿದರೆ ನೀನು ಯಾವಾಗಲೂ ನಗುತ್ತೀಯ?"], ["Which fight of ours are you glad we got past?", "हमारी कौन-सी लड़ाई हुई जिसे पार करके अच्छा लगा?", "ನಮ್ಮ ನಡುವೆ ಆದ ಯಾವ ಜಗಳವನ್ನು ದಾಟಿ ಬಂದಿದ್ದಕ್ಕೆ ನಿನಗೆ ಖುಷಿ?"], ["Which friend here has been with you the longest?", "यहाँ कौन-सा दोस्त सबसे लंबे समय से तुम्हारे साथ है?", "ಇಲ್ಲಿ ಯಾವ ಗೆಳೆಯರು ಅತಿ ಹೆಚ್ಚು ಕಾಲದಿಂದ ನಿನ್ನ ಜೊತೆಗಿದ್ದಾರೆ?"], ["What small habit do we share that only we understand?", "हमारी कौन-सी साझा आदत सिर्फ़ हम समझते हैं?", "ನಮ್ಮಿಬ್ಬರಿಗೆ ಮಾತ್ರ ಅರ್ಥವಾಗುವ ನಮ್ಮ ಸಾಮಾನ್ಯ ಅಭ್ಯಾಸ ಯಾವುದು?"]]);
+Q.friends[2].push(...[["What do you value most in our friendship?", "हमारी दोस्ती में तुम्हें सबसे ज़्यादा क्या अच्छा लगता है?", "ನಮ್ಮ ಗೆಳೆತನದಲ್ಲಿ ನಿನಗೆ ಹೆಚ್ಚು ಮುಖ್ಯವಾದುದು ಏನು?"], ["What have you never told us, and would like to?", "ऐसी कौन-सी बात है जो तुमने हमें कभी नहीं बताई, और बताना चाहोगे?", "ನೀನು ನಮಗೆ ಎಂದೂ ಹೇಳದ, ಈಗ ಹೇಳಬೇಕೆನ್ನಿಸುವ ವಿಷಯ ಯಾವುದು?"], ["What worry do you carry now that friends could help with?", "तुम्हारे मन की कौन-सी चिंता है जिसमें दोस्त मदद कर सकते हैं?", "ಗೆಳೆಯರು ಸಹಾಯ ಮಾಡಬಹುದಾದ ಯಾವ ಚಿಂತೆ ನಿನ್ನ ಮನಸ್ಸಲ್ಲಿದೆ?"], ["How did this group help you become who you are?", "इस ग्रुप ने तुम्हें आज जैसा बनने में कैसे मदद की?", "ಈ ಗುಂಪು ನೀನು ಇಂದಿನ ನೀನಾಗಲು ಹೇಗೆ ಸಹಾಯ ಮಾಡಿತು?"], ["What do you hope for each friend at this table?", "इस टेबल पर बैठे हर दोस्त के लिए तुम क्या चाहते हो?", "ಈ ಟೇಬಲ್‌ನಲ್ಲಿರುವ ಪ್ರತಿಯೊಬ್ಬ ಗೆಳೆಯರಿಗೂ ನೀನು ಏನು ಬಯಸುತ್ತೀಯ?"], ["When did a friend's words change something for you?", "किसी दोस्त की किस बात ने तुम्हारे लिए कुछ बदल दिया?", "ಗೆಳೆಯರ ಯಾವ ಮಾತು ನಿನ್ನ ಬದುಕಲ್ಲಿ ಏನೋ ಬದಲಾಯಿಸಿತು?"], ["What kind of friend do you try to be?", "तुम कैसा दोस्त बनने की कोशिश करते हो?", "ನೀನು ಹೇಗಿರುವ ಗೆಳೆಯರಾಗಲು ಪ್ರಯತ್ನಿಸುತ್ತೀಯ?"], ["When did you feel proud of one of us?", "तुम्हें हम में से किसी पर कब गर्व हुआ?", "ನಮ್ಮಲ್ಲಿ ಒಬ್ಬರ ಬಗ್ಗೆ ನಿನಗೆ ಯಾವಾಗ ಹೆಮ್ಮೆ ಅನ್ನಿಸಿತು?"], ["What would you like us all to do together before we grow old?", "बूढ़े होने से पहले तुम हम सबके साथ क्या करना चाहते हो?", "ವಯಸ್ಸಾಗುವ ಮೊದಲು ನಾವೆಲ್ಲ ಜೊತೆಯಾಗಿ ಏನು ಮಾಡಬೇಕು ಅಂತ ನಿನಗೆ ಅನ್ನಿಸುತ್ತದೆ?"], ["What are you quietly working on, and what excites you about it?", "तुम चुपचाप किस चीज़ पर काम कर रहे हो, और उसमें तुम्हें क्या उत्साहित करता है?", "ನೀನು ಸದ್ದಿಲ್ಲದೆ ಯಾವುದರ ಮೇಲೆ ಕೆಲಸ ಮಾಡುತ್ತಿದ್ದೀಯ, ಯಾವುದು ನಿನ್ನನ್ನು ಉತ್ಸಾಹಗೊಳಿಸುತ್ತದೆ?"], ["Which memory of us do you want to keep forever?", "हमारी कौन-सी याद तुम हमेशा के लिए सँभालकर रखना चाहते हो?", "ನಮ್ಮ ಯಾವ ನೆನಪನ್ನು ನೀನು ಎಂದೆಂದಿಗೂ ಉಳಿಸಿಕೊಳ್ಳಬೇಕು?"], ["How can we stay close when life gets busy?", "ज़िंदगी व्यस्त हो जाए तो हम कैसे क़रीब रह सकते हैं?", "ಬದುಕು ಬ್ಯುಸಿ ಆದಾಗ ನಾವು ಹೇಗೆ ಹತ್ತಿರವಾಗಿರಬಹುದು?"], ["Which friend has taught you the most about kindness?", "किस दोस्त ने तुम्हें दयालुता के बारे में सबसे ज़्यादा सिखाया?", "ಕರುಣೆಯ ಬಗ್ಗೆ ಯಾವ ಗೆಳೆಯರು ನಿನಗೆ ಹೆಚ್ಚು ಕಲಿಸಿದ್ದಾರೆ?"], ["What do you want to say sorry or thank you for after all these years?", "इतने सालों बाद तुम किस बात के लिए माफ़ी या शुक्रिया कहना चाहते हो?", "ಇಷ್ಟು ವರ್ಷಗಳ ನಂತರ ಯಾವುದಕ್ಕೆ ಕ್ಷಮೆ ಅಥವಾ ಧನ್ಯವಾದ ಹೇಳಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"], ["What would you do for a friend here, no matter what?", "यहाँ किसी दोस्त के लिए तुम क्या करने को हमेशा तैयार हो?", "ಇಲ್ಲಿರುವ ಗೆಳೆಯರಿಗಾಗಿ ನೀನು ಏನು ಮಾಡಲು ಯಾವಾಗಲೂ ಸಿದ್ಧ?"], ["Whose dream would you love to see come true here?", "यहाँ किसका कौन-सा सपना सच होते देखना चाहते हो?", "ಇಲ್ಲಿರುವ ಯಾರ ಯಾವ ಕನಸು ನನಸಾಗಬೇಕು ಅಂತ ನೀನು ಬಯಸುತ್ತೀಯ?"]]);
+Q.kids[0].push(...[["Which animal would you talk to, and what would you ask it?", "तुम किसी भी जानवर से बात कर सको तो किससे करोगे और क्या पूछोगे?", "ಯಾವ ಪ್ರಾಣಿಯ ಜೊತೆ ಮಾತಾಡಬೇಕು, ಅದನ್ನು ಏನು ಕೇಳುತ್ತೀಯ?"], ["What would you name a pet dinosaur, and what would it eat?", "पालतू डायनासोर का नाम क्या रखोगे, और वो क्या खाएगा?", "ಸಾಕು ಡೈನೋಸಾರ್‌ಗೆ ಯಾವ ಹೆಸರಿಡುತ್ತೀಯ, ಅದು ಏನು ತಿನ್ನುತ್ತದೆ?"], ["What silly food would you invent?", "तुम कौन-सा मज़ेदार नया खाना बनाओगे?", "ನೀನು ಯಾವ ತಮಾಷೆಯ ಹೊಸ ತಿಂಡಿ ಕಂಡುಹಿಡಿಯುತ್ತೀಯ?"], ["If nobody could see you for one hour, what would you do?", "एक घंटे के लिए कोई तुम्हें न देख सके तो तुम क्या करोगे?", "ಒಂದು ಗಂಟೆ ನಿನ್ನನ್ನು ಯಾರಿಗೂ ಕಾಣದಂತಾದರೆ ಏನು ಮಾಡುತ್ತೀಯ?"], ["What would a robot do in our house?", "हमारे घर में रोबोट क्या-क्या करेगा?", "ನಮ್ಮ ಮನೆಯಲ್ಲಿ ರೋಬೋಟ್ ಏನೇನು ಮಾಡುತ್ತದೆ?"], ["What funny thing does your teacher or friend do?", "तुम्हारे टीचर या दोस्त कौन-सी मज़ेदार हरकत करते हैं?", "ನಿನ್ನ ಟೀಚರ್ ಅಥವಾ ಗೆಳೆಯರು ಮಾಡುವ ತಮಾಷೆಯ ಕೆಲಸ ಯಾವುದು?"], ["If your shoes could talk, what would they complain about?", "तुम्हारे जूते बोल पाते तो किस बात की शिकायत करते?", "ನಿನ್ನ ಶೂಗಳು ಮಾತಾಡಿದರೆ ಯಾವುದರ ಬಗ್ಗೆ ದೂರು ಹೇಳುತ್ತವೆ?"], ["What would you build with a giant box?", "एक बहुत बड़े डिब्बे से तुम क्या बनाओगे?", "ಒಂದು ದೊಡ್ಡ ಪೆಟ್ಟಿಗೆಯಿಂದ ಏನು ಮಾಡುತ್ತೀಯ?"], ["What would the moon taste like?", "चाँद का स्वाद कैसा होगा?", "ಚಂದ್ರನ ರುಚಿ ಹೇಗಿರುತ್ತದೆ?"], ["Tell a joke or a riddle. Everyone else guesses.", "कोई चुटकुला या पहेली सुनाओ, बाकी सब जवाब ढूँढें।", "ಒಂದು ಜೋಕ್ ಅಥವಾ ಒಗಟು ಹೇಳು, ಉಳಿದವರು ಉತ್ತರ ಹುಡುಕಲಿ."], ["If you could have any vehicle, what would it look like?", "तुम्हारे पास कोई भी गाड़ी हो सके तो वो कैसी दिखेगी?", "ನಿನಗೆ ಯಾವುದೇ ವಾಹನ ಸಿಕ್ಕರೆ ಅದು ಹೇಗಿರುತ್ತದೆ?"], ["What would you do if you were king or queen for a day?", "एक दिन के राजा या रानी बनो तो क्या करोगे?", "ಒಂದು ದಿನ ರಾಜ ಅಥವಾ ರಾಣಿ ಆದರೆ ಏನು ಮಾಡುತ್ತೀಯ?"], ["What is the funniest dream you remember?", "तुम्हें अपना सबसे मज़ेदार सपना कौन-सा याद है?", "ನಿನಗೆ ನೆನಪಿರುವ ಅತ್ಯಂತ ತಮಾಷೆಯ ಕನಸು ಯಾವುದು?"], ["Show how an elephant eats an ice cream.", "दिखाओ कि हाथी आइसक्रीम कैसे खाता है।", "ಆನೆ ಐಸ್ ಕ್ರೀಮ್ ಹೇಗೆ ತಿನ್ನುತ್ತದೆ ಅಂತ ಮಾಡಿ ತೋರಿಸು."], ["What would you call a school for animals, and what would they learn?", "जानवरों के स्कूल का नाम क्या रखोगे, और वो क्या सीखेंगे?", "ಪ್ರಾಣಿಗಳ ಶಾಲೆಗೆ ಯಾವ ಹೆಸರಿಡುತ್ತೀಯ, ಅವು ಏನು ಕಲಿಯುತ್ತವೆ?"], ["If clouds were food, what would they taste like?", "बादल खाना होते तो उनका स्वाद कैसा होता?", "ಮೋಡಗಳು ತಿಂಡಿಯಾಗಿದ್ದರೆ ಅವುಗಳ ರುಚಿ ಹೇಗಿರುತ್ತದೆ?"], ["Which cartoon character is most like someone in our family?", "कौन-सा कार्टून हमारे घर में किसी जैसा है?", "ಯಾವ ಕಾರ್ಟೂನ್ ಪಾತ್ರ ನಮ್ಮ ಮನೆಯಲ್ಲಿ ಯಾರನ್ನಾದರೂ ಹೋಲುತ್ತದೆ?"]]);
+Q.kids[1].push(...[["What did you do today that made you happy?", "आज तुमने क्या किया जिससे तुम्हें ख़ुशी मिली?", "ಇಂದು ನೀನು ಮಾಡಿದ ಯಾವ ಕೆಲಸ ನಿನಗೆ ಖುಷಿ ಕೊಟ್ಟಿತು?"], ["Tell about the best birthday you remember.", "अपना सबसे अच्छा जन्मदिन बताओ जो तुम्हें याद है।", "ನಿನಗೆ ನೆನಪಿರುವ ಅತ್ಯುತ್ತಮ ಹುಟ್ಟುಹಬ್ಬದ ಬಗ್ಗೆ ಹೇಳು."], ["What do you most like doing at school or with friends?", "स्कूल में या दोस्तों के साथ तुम्हें सबसे ज़्यादा क्या करना पसंद है?", "ಶಾಲೆಯಲ್ಲಿ ಅಥವಾ ಗೆಳೆಯರ ಜೊತೆ ನಿನಗೆ ಇಷ್ಟವಾದ ಕೆಲಸ ಯಾವುದು?"], ["What is the best story you have heard or read? Tell us.", "तुमने सबसे अच्छी कहानी कौन-सी सुनी या पढ़ी है? हमें सुनाओ।", "ನೀನು ಕೇಳಿದ ಅಥವಾ ಓದಿದ ಅತ್ಯುತ್ತಮ ಕಥೆ ಯಾವುದು? ನಮಗೆ ಹೇಳು."], ["What did you learn this week that surprised you?", "इस हफ़्ते तुमने ऐसा क्या सीखा जिसने तुम्हें हैरान किया?", "ಈ ವಾರ ನೀನು ಕಲಿತ ಯಾವ ವಿಷಯ ನಿನ್ನನ್ನು ಆಶ್ಚರ್ಯಗೊಳಿಸಿತು?"], ["Parents: tell about the day your child was born.", "माता-पिता: बताइए जिस दिन आपका बच्चा पैदा हुआ वो दिन कैसा था।", "ಪೋಷಕರೇ: ನಿಮ್ಮ ಮಗು ಹುಟ್ಟಿದ ದಿನ ಹೇಗಿತ್ತು ಹೇಳಿ."], ["Where do you most like going with the family?", "परिवार के साथ घूमने की तुम्हारी पसंदीदा जगह कौन-सी है?", "ಕುಟುಂಬದ ಜೊತೆ ಹೋಗಲು ನಿನ್ನ ಅಚ್ಚುಮೆಚ್ಚಿನ ಜಾಗ ಯಾವುದು?"], ["What did you do when you were scared, and what helped?", "जब तुम डरे तो तुमने क्या किया, और किससे मदद मिली?", "ನಿನಗೆ ಭಯವಾದಾಗ ಏನು ಮಾಡಿದೆ, ಯಾವುದು ಸಹಾಯ ಮಾಡಿತು?"], ["Parents: which game did you play as a child that kids do not play now?", "माता-पिता: बचपन में आप कौन-सा खेल खेलते थे जो आज बच्चे नहीं खेलते?", "ಪೋಷಕರೇ: ಚಿಕ್ಕಂದಿನಲ್ಲಿ ನೀವು ಆಡುತ್ತಿದ್ದ, ಈಗ ಮಕ್ಕಳು ಆಡದ ಆಟ ಯಾವುದು?"], ["What is your favourite festival, and what do you like about it?", "तुम्हारा पसंदीदा त्योहार कौन-सा है और उसमें क्या अच्छा लगता है?", "ನಿನ್ನ ಇಷ್ಟದ ಹಬ್ಬ ಯಾವುದು, ಅದರಲ್ಲಿ ಏನು ಇಷ್ಟ?"], ["Tell about a time you helped someone.", "कोई ऐसा समय बताओ जब तुमने किसी की मदद की।", "ನೀನು ಯಾರಿಗಾದರೂ ಸಹಾಯ ಮಾಡಿದ ಸಂದರ್ಭ ಹೇಳು."], ["What is the best thing about your best friend?", "तुम्हारे सबसे अच्छे दोस्त की सबसे अच्छी बात क्या है?", "ನಿನ್ನ ಆಪ್ತ ಗೆಳೆಯರ ಅತ್ಯುತ್ತಮ ಗುಣ ಯಾವುದು?"], ["What do you like to draw or make?", "तुम्हें क्या चित्र बनाना या बनाना पसंद है?", "ನೀನು ಯಾವ ಚಿತ್ರ ಬರೆಯಲು ಅಥವಾ ಏನನ್ನು ಮಾಡಲು ಇಷ್ಟಪಡುತ್ತೀಯ?"], ["Parents: what did your child do this year that surprised you?", "माता-पिता: इस साल आपके बच्चे ने ऐसा क्या किया जिसने आपको चौंकाया?", "ಪೋಷಕರೇ: ಈ ವರ್ಷ ನಿಮ್ಮ ಮಗು ಮಾಡಿದ ಯಾವ ಕೆಲಸ ನಿಮ್ಮನ್ನು ಆಶ್ಚರ್ಯಗೊಳಿಸಿತು?"], ["What was the last thing that made you laugh really hard?", "आख़िरी बार किस बात पर तुम बहुत ज़ोर से हँसे?", "ಕೊನೆಯ ಬಾರಿ ನೀನು ತುಂಬಾ ಜೋರಾಗಿ ನಕ್ಕಿದ್ದು ಯಾವುದಕ್ಕೆ?"], ["What is the tastiest thing you ate on a trip?", "सफ़र में तुमने सबसे स्वादिष्ट क्या खाया?", "ಪ್ರವಾಸದಲ್ಲಿ ನೀನು ತಿಂದ ಅತ್ಯಂತ ರುಚಿಯಾದ ತಿಂಡಿ ಯಾವುದು?"], ["What new thing do you want to try this month?", "इस महीने तुम कौन-सी नई चीज़ आज़माना चाहते हो?", "ಈ ತಿಂಗಳು ನೀನು ಯಾವ ಹೊಸ ವಿಷಯ ಪ್ರಯತ್ನಿಸಲು ಬಯಸುತ್ತೀಯ?"]]);
+Q.kids[2].push(...[["What makes a good friend?", "अच्छा दोस्त कैसा होता है?", "ಒಳ್ಳೆಯ ಗೆಳೆಯರು ಹೇಗಿರುತ್ತಾರೆ?"], ["How do you feel when someone hugs you?", "जब कोई तुम्हें गले लगाता है तो कैसा लगता है?", "ಯಾರಾದರೂ ಅಪ್ಪಿಕೊಂಡಾಗ ನಿನಗೆ ಹೇಗನ್ನಿಸುತ್ತದೆ?"], ["What are you proud that you can do?", "ऐसा कौन-सा काम है जिसे कर पाने पर तुम्हें गर्व है?", "ನೀನು ಮಾಡಬಲ್ಲೆ ಅಂತ ನಿನಗೆ ಹೆಮ್ಮೆ ಇರುವ ಕೆಲಸ ಯಾವುದು?"], ["What do you wish grown-ups understood about kids?", "तुम चाहते हो कि बड़े बच्चों के बारे में क्या समझें?", "ದೊಡ್ಡವರು ಮಕ್ಕಳ ಬಗ್ಗೆ ಏನು ಅರ್ಥಮಾಡಿಕೊಳ್ಳಬೇಕು ಅಂತ ನೀನು ಬಯಸುತ್ತೀಯ?"], ["Parents: what do you wish for your child's future?", "माता-पिता: आप अपने बच्चे के भविष्य के लिए क्या चाहते हैं?", "ಪೋಷಕರೇ: ನಿಮ್ಮ ಮಗುವಿನ ಭವಿಷ್ಯಕ್ಕೆ ನೀವು ಏನು ಬಯಸುತ್ತೀರಿ?"], ["What kind thing can you do for someone at home tomorrow?", "कल तुम घर में किसी के लिए कौन-सी अच्छी बात कर सकते हो?", "ನಾಳೆ ಮನೆಯಲ್ಲಿ ಯಾರಿಗಾದರೂ ನೀನು ಮಾಡಬಹುದಾದ ಒಳ್ಳೆಯ ಕೆಲಸ ಯಾವುದು?"], ["What do you do when you feel sad? What helps?", "जब तुम उदास होते हो तो क्या करते हो? किससे अच्छा लगता है?", "ನೀನು ಬೇಸರದಲ್ಲಿದ್ದಾಗ ಏನು ಮಾಡುತ್ತೀಯ? ಯಾವುದರಿಂದ ಒಳ್ಳೆಯದೆನಿಸುತ್ತದೆ?"], ["Who makes you feel safe, and what do they do?", "तुम्हें किसके साथ सुरक्षित लगता है, और वो क्या करते हैं?", "ನಿನಗೆ ಯಾರ ಜೊತೆ ಸುರಕ್ಷಿತ ಅನ್ನಿಸುತ್ತದೆ, ಅವರು ಏನು ಮಾಡುತ್ತಾರೆ?"], ["What are you thankful for today?", "आज तुम किस बात के लिए शुक्रगुज़ार हो?", "ಇಂದು ನಿನಗೆ ಯಾವುದಕ್ಕೆ ಧನ್ಯವಾದ ಹೇಳಬೇಕು ಅನ್ನಿಸುತ್ತದೆ?"], ["Say one good thing about each person at this table.", "इस टेबल पर हर किसी की एक अच्छी बात बताओ।", "ಈ ಟೇಬಲ್‌ನಲ್ಲಿರುವ ಪ್ರತಿಯೊಬ್ಬರ ಒಂದು ಒಳ್ಳೆಯ ಗುಣ ಹೇಳು."], ["Parents: what is one thing your child taught you?", "माता-पिता: आपके बच्चे ने आपको क्या सिखाया?", "ಪೋಷಕರೇ: ನಿಮ್ಮ ಮಗು ನಿಮಗೆ ಏನು ಕಲಿಸಿತು?"], ["What would you like to learn from Mummy or Papa?", "तुम मम्मी या पापा से क्या सीखना चाहते हो?", "ಅಮ್ಮ ಅಥವಾ ಅಪ್ಪನಿಂದ ನೀನು ಏನು ಕಲಿಯಲು ಬಯಸುತ್ತೀಯ?"], ["What would make our home even happier?", "हमारे घर को और ख़ुश बनाने के लिए क्या हो सकता है?", "ನಮ್ಮ ಮನೆ ಇನ್ನೂ ಖುಷಿಯಾಗಲು ಏನು ಬೇಕು?"], ["What do you dream of doing when you grow up?", "बड़े होकर तुम क्या करने का सपना देखते हो?", "ಬೆಳೆದ ಮೇಲೆ ಏನು ಮಾಡುವ ಕನಸು ಕಾಣುತ್ತೀಯ?"], ["How can we all spend better time together at home?", "घर पर हम सब साथ में और अच्छा समय कैसे बिता सकते हैं?", "ಮನೆಯಲ್ಲಿ ನಾವೆಲ್ಲರೂ ಜೊತೆಯಾಗಿ ಇನ್ನೂ ಚೆನ್ನಾಗಿ ಸಮಯ ಕಳೆಯುವುದು ಹೇಗೆ?"], ["What do you love about being in this family?", "इस परिवार का हिस्सा होने में तुम्हें क्या सबसे अच्छा लगता है, बताओ।", "ಈ ಕುಟುಂಬದ ಭಾಗವಾಗಿರುವುದರಲ್ಲಿ ನಿನಗೆ ಇಷ್ಟವಾದ ವಿಷಯ ಹೇಳು."]]);
+/* Surprise moments: things to do, not to answer. */
+const M = {
+couple: [
+["Hold hands and look at each other for ten seconds. No laughing.","हाथ पकड़कर दस सेकंड एक-दूसरे को देखो। हँसना मना है।","ಕೈ ಹಿಡಿದು ಹತ್ತು ಸೆಕೆಂಡ್ ಒಬ್ಬರನ್ನೊಬ್ಬರು ನೋಡಿ. ನಗಬಾರದು."],
+["Take one selfie right now. This is the day to remember.","अभी एक सेल्फ़ी लो। यही दिन याद रहेगा।","ಈಗಲೇ ಒಂದು ಸೆಲ್ಫಿ ತೆಗೆಯಿರಿ. ಇದು ನೆನಪಿನ ದಿನ."],
+["Feed each other the first bite when the food comes.","खाना आने पर पहला निवाला एक-दूसरे को खिलाओ।","ಊಟ ಬಂದಾಗ ಮೊದಲ ತುತ್ತನ್ನು ಒಬ್ಬರಿಗೊಬ್ಬರು ತಿನ್ನಿಸಿ."],
+["Both say one compliment at the same time.","दोनों एक साथ एक-दूसरे की तारीफ़ करो।","ಇಬ್ಬರೂ ಒಂದೇ ಸಮಯಕ್ಕೆ ಒಂದು ಹೊಗಳಿಕೆ ಹೇಳಿ."]],
+family: [
+["Family selfie time. Everyone squeeze in!","फ़ैमिली सेल्फ़ी! सब पास-पास आ जाओ।","ಕುಟುಂಬ ಸೆಲ್ಫಿ! ಎಲ್ಲರೂ ಹತ್ತಿರ ಬನ್ನಿ."],
+["Everyone clap for the person who works hardest at home.","घर में सबसे ज़्यादा मेहनत करने वाले के लिए सब ताली बजाओ।","ಮನೆಯಲ್ಲಿ ಹೆಚ್ಚು ಶ್ರಮಿಸುವವರಿಗೆ ಎಲ್ಲರೂ ಚಪ್ಪಾಳೆ ತಟ್ಟಿ."],
+["The youngest gives the eldest a hug.","सबसे छोटा सबसे बड़े को गले लगाए।","ಕಿರಿಯರು ಹಿರಿಯರನ್ನು ಅಪ್ಪಿಕೊಳ್ಳಿ."],
+["Keep every phone down for one minute after this card.","इस कार्ड के बाद एक मिनट सब फ़ोन रख दो।","ಈ ಕಾರ್ಡ್ ನಂತರ ಒಂದು ನಿಮಿಷ ಎಲ್ಲರೂ ಫೋನ್ ಕೆಳಗಿಡಿ."]],
+friends: [
+["Group selfie with your silliest faces.","सबसे अजीब चेहरे वाली ग्रुप सेल्फ़ी लो।","ಅತ್ಯಂತ ತಮಾಷೆಯ ಮುಖದೊಂದಿಗೆ ಗುಂಪು ಸೆಲ್ಫಿ."],
+["Everyone high-five across the table.","टेबल पर सब एक-दूसरे को हाई-फ़ाइव दो।","ಎಲ್ಲರೂ ಒಬ್ಬರಿಗೊಬ್ಬರು ಹೈ-ಫೈವ್ ಕೊಡಿ."],
+["Pick a date for your next meet. Say it out loud.","अगली मुलाक़ात की तारीख़ अभी तय करो।","ಮುಂದಿನ ಭೇಟಿಯ ದಿನವನ್ನು ಈಗಲೇ ನಿರ್ಧರಿಸಿ."],
+["Make a group handshake in ten seconds.","दस सेकंड में अपने ग्रुप का हैंडशेक बनाओ।","ಹತ್ತು ಸೆಕೆಂಡಿನಲ್ಲಿ ನಿಮ್ಮ ಗುಂಪಿನ ಹ್ಯಾಂಡ್‌ಶೇಕ್ ಮಾಡಿ."]],
+kids: [
+["Everyone do a little dance in your chair!","कुर्सी पर बैठे-बैठे सब थोड़ा नाचो!","ಕುರ್ಚಿಯಲ್ಲೇ ಎಲ್ಲರೂ ಸ್ವಲ್ಪ ಕುಣಿಯಿರಿ!"],
+["Big family high-five!","पूरे परिवार का बड़ा वाला हाई-फ़ाइव!","ಇಡೀ ಕುಟುಂಬದ ದೊಡ್ಡ ಹೈ-ಫೈವ್!"],
+["Take a photo with everyone's thumbs up.","सब अंगूठा दिखाकर एक फ़ोटो लो।","ಎಲ್ಲರೂ ಹೆಬ್ಬೆರಳು ತೋರಿಸಿ ಒಂದು ಫೋಟೋ ತೆಗೆಯಿರಿ."],
+["Give the person next to you a warm hug.","अपने पास वाले को प्यार से गले लगाओ।","ಪಕ್ಕದಲ್ಲಿರುವವರನ್ನು ಪ್ರೀತಿಯಿಂದ ಅಪ್ಪಿಕೊಳ್ಳಿ."]]
+};
+
+/* CAFE SETTINGS: fill these in for each cafe, or add ?cafe=Name&review=https://... to the QR link. */
+const STATS_URL = ""; /* paste your Google Apps Script web app link here */
+const CAFE = { name: "Town Square", reviewUrl: "https://search.google.com/local/writereview?placeid=ChIJ_x_bxwwnpTsRBh_Nt70KJ_g" };
+
+const params = new URLSearchParams(location.search);
+const cafeName = (params.get("cafe") || CAFE.name).slice(0, 40);
+const review = params.get("review") || CAFE.reviewUrl;
+const reviewOk = /^https:\/\//i.test(review);
+
+const T = {
+ title:["Until your food arrives","जब तक खाना आए","ಊಟ ಬರುವವರೆಗೆ"],
+ sub:["Put the phone in the middle. Pick who is at your table.","फ़ोन बीच में रखो। बताओ टेबल पर कौन है।","ಫೋನ್ ಮಧ್ಯದಲ್ಲಿಡಿ. ಟೇಬಲ್‌ನಲ್ಲಿ ಯಾರಿದ್ದಾರೆ ಆರಿಸಿ."],
+ couple:["Couple","हम दोनों","ನಾವಿಬ್ಬರು"], family:["Family","परिवार","ಕುಟುಂಬ"], friends:["Friends","दोस्त","ಗೆಳೆಯರು"], kids:["Kids","बच्चे","ಮಕ್ಕಳು"],
+ dCouple:["Fall for each other again","फिर से प्यार हो जाए","ಮತ್ತೆ ಪ್ರೀತಿಯಲ್ಲಿ ಬೀಳಿ"],
+ dFamily:["Stories only your home knows","घर के अपने क़िस्से","ಮನೆಯವರಿಗೇ ಗೊತ್ತಿರುವ ಕಥೆಗಳು"],
+ dFriends:["Who remembers what","किसे क्या याद है","ಯಾರಿಗೆ ಏನು ನೆನಪಿದೆ"],
+ dKids:["Silly, sweet and easy","मस्ती भरे आसान सवाल","ತಮಾಷೆ ಮತ್ತು ಮುದ್ದು"],
+ who:["Who is playing?","कौन-कौन खेल रहा है?","ಯಾರ್ಯಾರು ಆಡುತ್ತಿದ್ದೀರಿ?"],
+ whoSub:["Names make it personal. You can also leave them empty.","नाम लिखो तो मज़ा बढ़ेगा। खाली भी छोड़ सकते हो।","ಹೆಸರು ಹಾಕಿದರೆ ಇನ್ನೂ ಮಜಾ. ಖಾಲಿಯೂ ಬಿಡಬಹುದು."],
+ name:["Name","नाम","ಹೆಸರು"], add:["+ Add member","+ सदस्य जोड़ें","+ ಸದಸ್ಯರನ್ನು ಸೇರಿಸಿ"], remove:["Remove","हटाएँ","ತೆಗೆಯಿರಿ"], start:["Deal the cards","कार्ड बाँटो","ಕಾರ್ಡ್ ಹಂಚಿ"], back:["Back","वापस","ಹಿಂದೆ"],
+ asks:["{a} asks {b}","{a} पूछे, {b} बताए","{a} ಕೇಳಲಿ, {b} ಹೇಳಲಿ"],
+ pass:["One asks, the next one answers","एक पूछे, अगला जवाब दे","ಒಬ್ಬರು ಕೇಳಿ, ಮುಂದಿನವರು ಹೇಳಿ"],
+ tap:["Tap to open","खोलने के लिए छुओ","ತೆರೆಯಲು ಮುಟ್ಟಿ"],
+ r0:["Laugh","हँसो","ನಗು"], r1:["Remember","याद करो","ನೆನಪು"], r2:["From the heart","दिल से","ಮನದಾಳ"], surprise:["Surprise","सरप्राइज़","ಅಚ್ಚರಿ"],
+ next:["Next card","अगला कार्ड","ಮುಂದಿನ ಕಾರ್ಡ್"], open:["Open card","कार्ड खोलो","ಕಾರ್ಡ್ ತೆರೆಯಿರಿ"], love:["Keep this moment","यह पल सँभालो","ಈ ಕ್ಷಣ ಉಳಿಸಿ"],
+ food:["Food's here","खाना आ गया","ಊಟ ಬಂತು"], sound:["Sound on","आवाज़ चालू","ಧ್ವನಿ ಇದೆ"], mute:["Sound off","आवाज़ बंद","ಧ್ವನಿ ಇಲ್ಲ"],
+ endTitle:["Enjoy your meal","खाने का मज़ा लो","ಊಟ ಸವಿಯಿರಿ"],
+ endSub:["Here is today's memory. Add one line you never want to forget.","यह रही आज की याद। एक बात लिखो जो कभी न भूलो।","ಇದು ಇಂದಿನ ನೆನಪು. ಎಂದೂ ಮರೆಯಬಾರದ ಒಂದು ಸಾಲು ಬರೆಯಿರಿ."],
+ line:["The best thing someone said today","आज की सबसे प्यारी बात","ಇಂದು ಕೇಳಿದ ಸವಿಮಾತು"],
+ save:["Save memory card","याद वाला कार्ड सेव करो","ನೆನಪಿನ ಕಾರ್ಡ್ ಉಳಿಸಿ"],
+ hold:["Or press and hold the picture to save it.","या तस्वीर को दबाकर रखो और सेव करो।","ಅಥವಾ ಚಿತ್ರವನ್ನು ಒತ್ತಿ ಹಿಡಿದು ಉಳಿಸಿ."],
+ saved:["Saved","सेव हो गया","ಉಳಿಸಲಾಗಿದೆ"],
+ rateT:["How was your time here?","यहाँ आपका समय कैसा रहा?","ಇಲ್ಲಿ ನಿಮ್ಮ ಸಮಯ ಹೇಗಿತ್ತು?"],
+ rateB:["Rate us on Google","Google पर रेटिंग दें","Google ನಲ್ಲಿ ರೇಟಿಂಗ್ ನೀಡಿ"],
+ rateNone:["The cafe's Google review button appears here.","कैफ़े का Google रिव्यू बटन यहाँ दिखेगा।","ಕೆಫೆಯ Google ರಿವ್ಯೂ ಬಟನ್ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ."],
+ counted:["We count games and play time only. Names stay on your phone.","हम सिर्फ़ खेल और समय गिनते हैं। नाम आपके फ़ोन में ही रहते हैं।","ನಾವು ಆಟ ಮತ್ತು ಸಮಯವನ್ನು ಮಾತ್ರ ಎಣಿಸುತ್ತೇವೆ. ಹೆಸರುಗಳು ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲೇ ಇರುತ್ತವೆ."],
+ listen:["Listen","सुनो","ಕೇಳಿ"], stop:["Stop","रोको","ನಿಲ್ಲಿಸಿ"],
+ noVoice:["This phone has no voice for this language. Ask someone to read it aloud.","इस फ़ोन में हिंदी आवाज़ नहीं है। किसी से पढ़कर सुनाने को कहें।","ಈ ಫೋನ್‌ನಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಇಲ್ಲ. ಯಾರಾದರೂ ಓದಿ ಹೇಳಿ."],
+ optional:["Only if you wish.","मन हो तो ही।","ಇಷ್ಟವಿದ್ದರೆ ಮಾತ್ರ."],
+ rateBig:["Did you enjoy your time with us?","क्या आपको हमारे यहाँ मज़ा आया?","ನಮ್ಮಲ್ಲಿ ಕಳೆದ ಸಮಯ ಖುಷಿ ಕೊಟ್ಟಿತೇ?"],
+ rateWhy:["Your honest rating helps this cafe a lot. It takes a few seconds.","आपकी सच्ची रेटिंग से इस कैफ़े को बहुत मदद मिलती है। बस कुछ सेकंड लगेंगे।","ನಿಮ್ಮ ಪ್ರಾಮಾಣಿಕ ರೇಟಿಂಗ್ ಈ ಕೆಫೆಗೆ ತುಂಬಾ ಸಹಾಯ ಮಾಡುತ್ತದೆ. ಕೆಲವೇ ಸೆಕೆಂಡು ಸಾಕು."],
+ later:["Maybe later","बाद में","ಆಮೇಲೆ"], cont:["See our memory","हमारी याद देखें","ನಮ್ಮ ನೆನಪು ನೋಡಿ"],
+ again:["Keep playing","खेलते रहो","ಆಟ ಮುಂದುವರಿಸಿ"], home:["Start a new game","नया खेल","ಹೊಸ ಆಟ"],
+ cards:["{n} cards shared","{n} कार्ड साथ खेले","{n} ಕಾರ್ಡ್ ಜೊತೆಯಾಗಿ ಆಡಿದೆವು"],
+ ourDay:["A day to remember","एक यादगार दिन","ನೆನಪಿನ ದಿನ"]
+};
+const MAX = 12;
+const DECKS = { couple:{c:"#ff6f9f",d:"dCouple",n:2}, family:{c:"#ffb52e",d:"dFamily",n:4}, friends:{c:"#2fd0c6",d:"dFriends",n:4}, kids:{c:"#9ede63",d:"dKids",n:3} };
+const ICON = {
+ couple:'<path d="M50 84C22 66 10 50 10 34a20 20 0 0 1 40-6 20 20 0 0 1 40 6c0 16-12 32-40 50Z"/>',
+ family:'<path d="M50 8 8 44h10v44h64V44h10Z"/><path d="M50 74c-11-7-16-13-16-20a8.500 8.500 0 0 1 16-3 8.500 8.500 0 0 1 16 3c0 7-5 13-16 20Z" fill="#fff8ee"/>',
+ friends:'<circle cx="34" cy="30" r="16"/><circle cx="70" cy="36" r="13"/><path d="M6 86c2-24 14-34 28-34s26 10 28 34ZM62 86c0-14-3-23-9-30 4-3 10-4 17-4 13 0 23 10 24 34Z"/>',
+ kids:'<path d="m50 6 13 27 29 4-21 21 5 29-26-14-26 14 5-29L8 37l29-4Z"/>'
+};
+const icon = k => `<svg viewBox="0 0 100 94" fill="#2b1235" aria-hidden="true">${ICON[k]}</svg>`;
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500C5 16 3 12.500 3 9a4.800 4.800 0 0 1 9-2.300A4.800 4.800 0 0 1 21 9c0 3.500-2 7-9 11.500Z"/></svg>';
+
+const store = { get(k,d){try{return JSON.parse(localStorage.getItem(k)) ?? d}catch{return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}} };
+const S = { lang: store.get("sp-lang",0), sound: true, view:"home", deck:null, names:[], cards:[], i:0, open:false, loved:[], played:new Set(), line:"" };
+const $ = s => document.querySelector(s);
+const t = k => T[k][S.lang];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* sound: tiny chimes made in the browser */
+let ac;
+function chime(notes){ if(!S.sound) return; try{ ac ||= new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+ notes.forEach((f,i)=>{ const o=ac.createOscillator(), g=ac.createGain(), at=ac.currentTime+i*.09; o.type="sine"; o.frequency.value=f;
+  g.gain.setValueAtTime(.0001,at); g.gain.exponentialRampToValueAtTime(.12,at+.02); g.gain.exponentialRampToValueAtTime(.0001,at+.5); o.connect(g).connect(ac.destination); o.start(at); o.stop(at+.55); });
+}catch{} }
+
+/* marigold petals for the special moments */
+const cv = $("#petals"), cx = cv.getContext("2d"); let petals=[], raf=0;
+function burst(n){ if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+ cv.width=innerWidth; cv.height=innerHeight;
+ for(let k=0;k<n;k++) petals.push({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.5,vy:2+Math.random()*3,vx:Math.random()-.5,a:Math.random()*6,s:5+Math.random()*7,c:["#ffb52e","#ff8a1f","#ff4f8b","#ffd766"][k%4]});
+ if(!raf) fall(); }
+function fall(){ cx.clearRect(0,0,cv.width,cv.height);
+ petals = petals.filter(p=>p.y<cv.height+20);
+ for(const p of petals){ p.y+=p.vy; p.a+=.05; p.x+=p.vx+Math.sin(p.a); cx.fillStyle=p.c; cx.beginPath(); cx.ellipse(p.x,p.y,p.s,p.s*.55,p.a,0,7); cx.fill(); }
+ raf = petals.length ? requestAnimationFrame(fall) : 0; }
+
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]} return a; };
+/* unseen questions come first, so a second visit feels new */
+function buildCards(deck){
+ const seen = new Set(store.get("sp-seen",[])), moments = shuffle(M[deck].map((_,i)=>i));
+ const out=[];
+ Q[deck].forEach((round,r)=>{
+  const ids = shuffle(round.map((_,i)=>i)).sort((a,b)=>seen.has(`${deck}${r}${a}`)-seen.has(`${deck}${r}${b}`));
+  ids.forEach(i=>out.push({r,i,id:`${deck}${r}${i}`}));
+ });
+ /* blocks of 4 laughs, 4 memories, 4 from the heart, repeated */
+ const by = r => out.filter(c=>c.r===r), rounds=[by(0),by(1),by(2)], all=[], mixed=[];
+ for(let p=0;p<Math.max(...rounds.map(x=>x.length));p+=4) rounds.forEach(x=>all.push(...x.slice(p,p+4)));
+ all.forEach((card,n)=>{ mixed.push(card); if(n%8===5){ if(!moments.length) moments.push(...shuffle(M[deck].map((_,i)=>i))); mixed.push({m:moments.pop(),id:`m${n}`}); } });
+ return mixed;
+}
+const textOf = c => ("m" in c ? M[S.deck][c.m] : Q[S.deck][c.r][c.i])[S.lang];
+function players(){ const n=S.names.map(s=>s.trim()).filter(Boolean); return n.length>1?n:null; }
+function turnHTML(){ const p=players(); if(!p) return esc(t("pass"));
+ const a=p[S.i%p.length], b=p[(S.i+1)%p.length];
+ return esc(t("asks")).replace("{a}",`<b>${esc(a)}</b>`).replace("{b}",`<b>${esc(b)}</b>`); }
+
+function render(){
+ hush();
+ document.documentElement.lang = ["en","hi","kn"][S.lang];
+ $("#cafe").textContent = cafeName || "Scan and Play";
+ document.querySelectorAll("#langs button").forEach(b=>b.setAttribute("aria-pressed", +b.dataset.l===S.lang));
+ document.documentElement.style.setProperty("--deck", S.deck?DECKS[S.deck].c:"#ffb52e");
+ const el=$("#screen");
+ if(S.view==="home"){
+  el.innerHTML = `<div><h1>${t("title")}</h1><p class="sub">${t("sub")}</p></div><div class="hand">${
+   Object.entries(DECKS).map(([k,d],n)=>`<button class="pick" data-deck="${k}" style="--c:${d.c};--r:${[-3,2.5,2,-2.5][n]}deg">${icon(k)}<b>${t(k)}</b><span>${t(d.d)}</span></button>`).join("")}</div>${STATS_URL?`<p class="note">${t("counted")}</p>`:""}`;
+ } else if(S.view==="names"){
+  const group=S.deck!=="couple";
+  el.innerHTML = `<div><h2>${t("who")}</h2><p class="sub">${t("whoSub")}</p></div><form class="names" id="form">${
+   S.names.map((v,n)=>`<div class="row"><input id="n${n}" data-n="${n}" maxlength="16" autocomplete="off" placeholder="${t("name")} ${n+1}" aria-label="${t("name")} ${n+1}" value="${esc(v)}">${
+     group && S.names.length>2 ? `<button type="button" class="rm" data-rm="${n}" aria-label="${t("remove")} ${n+1}">&times;</button>` : ""}</div>`).join("")}
+   ${group && S.names.length<MAX ? `<button type="button" class="add" id="add">${t("add")}</button>` : ""}
+   <button class="big" type="submit">${t("start")}</button></form><button class="ghost" data-go="home">${t("back")}</button>`;
+ } else if(S.view==="play"){
+  el.innerHTML = `<div class="lamps" id="lamps" role="img" aria-label=""></div><p class="turn" id="turn" aria-live="polite"></p>
+   <div class="stage" id="stage"><div class="under"></div><div class="under"></div>
+    <button class="say" id="say" type="button" hidden></button><p class="toast" id="toast" role="status" hidden></p>
+    <button class="card" id="card"><div class="face back">${icon(S.deck)}<b>${t("tap")}</b></div><div class="face front" id="front"></div></button></div>
+   <div class="actions"><button class="love" id="love" aria-label="${t("love")}" title="${t("love")}">${HEART}</button><button class="big" id="next"></button></div>
+   <div class="foot"><button class="ghost" id="snd">${t(S.sound?"sound":"mute")}</button><button class="food" data-go="rate">${t("food")}</button></div>`;
+  paint(true);
+ } else if(S.view==="rate"){
+  el.innerHTML = `<section class="ratefull"><div class="stars" aria-hidden="true">★★★★★</div>
+   <h1>${t("rateBig")}</h1>${cafeName?`<p class="who">${esc(cafeName)}</p>`:""}
+   ${reviewOk ? `<p>${t("rateWhy")}</p><a class="big" id="rateGo" href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a>
+   <button class="ghost" data-go="end">${t("later")}</button>`
+   : `<p>${t("rateNone")}</p><button class="big" data-go="end">${t("cont")}</button>`}</section>`;
+ } else {
+  el.innerHTML = `<div><h2>${t("endTitle")}</h2><p class="sub">${t("endSub")}</p></div>
+   <input class="answer" id="line" maxlength="90" placeholder="${t("line")}" aria-label="${t("line")}" value="${esc(S.line)}">
+   <img class="keep" id="keep" alt="${t("ourDay")}">
+   <button class="big" id="save">${t("save")}</button><p class="note">${t("hold")}</p>
+   <div class="rate"><h2>${t("rateT")}</h2>${reviewOk
+     ? `<a class="big" href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a><p class="note">${t("optional")}</p>`
+     : `<p class="note">${t("rateNone")}</p>`}</div>
+   <button class="ghost" data-go="play">${t("again")}</button><button class="ghost" data-go="home">${t("home")}</button>`;
+  drawKeep();
+ }
+}
+
+/* shrink a long question until it fits the card */
+function fit(front){ const q=front.querySelector(".qtext"); if(!q) return; q.style.fontSize="";
+ const cs=getComputedStyle(front), room=front.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-front.querySelector(".round").offsetHeight-16;
+ let size=parseFloat(getComputedStyle(q).fontSize); while(q.scrollHeight>room && size>13){ size-=1; q.style.fontSize=size+"px"; } }
+document.fonts?.ready.then(()=>{ if(S.view==="play") fit($("#front")); });
+function paint(instant){
+ const c=S.cards[S.i], card=$("#card"), front=$("#front"), moment="m" in c;
+ if(instant) card.classList.add("instant");
+ front.className = "face front"+(moment?" moment":"");
+ front.innerHTML = `<span class="round">${moment?t("surprise"):t("r"+c.r)}</span><p class="qtext">${esc(textOf(c))}</p>`;
+ fit(front);
+ card.classList.toggle("flip",S.open);
+ card.setAttribute("aria-label", S.open?textOf(c):t("tap"));
+ $("#turn").innerHTML = moment ? "" : turnHTML();
+ $("#next").textContent = t(S.open?"next":"open");
+ $("#love").disabled = !S.open;
+ $("#love").setAttribute("aria-pressed", S.loved.includes(c.id+"|"+S.deck));
+ const n=S.played.size, start=Math.floor(Math.max(n-1,0)/12)*12;
+ $("#lamps").innerHTML = Array.from({length:12},(_,k)=>`<i class="${k<n-start?"on":""}"></i>`).join("");
+ $("#lamps").setAttribute("aria-label", t("cards").replace("{n}",n));
+ hush();
+ $("#say").hidden=!S.open; $("#toast").hidden=true;
+ if(instant){ card.offsetWidth; card.classList.remove("instant"); }
+}
+
+function openCard(){ if(S.open) return; S.open=true; const c=S.cards[S.i];
+ S.played.add(c.id);
+ if(!("m" in c)){ const seen=store.get("sp-seen",[]); if(!seen.includes(c.id)) store.set("sp-seen",[...seen,c.id]); }
+ chime("m" in c?[523,659,784,1047]:[523,784]);
+ if("m" in c || S.played.size%12===0) burst(70);
+ paint(); }
+let busy=false;
+function nextCard(){ if(busy) return; if(!S.open) return openCard(); busy=true;
+ const card=$("#card"); card.classList.add("gone"); hush(); $("#say").hidden=true;
+ setTimeout(()=>{ S.i=(S.i+1)%S.cards.length; S.open=false; busy=false;
+  if(S.view!=="play") return;
+  const el=$("#card"); el.classList.add("instant"); el.classList.remove("gone"); paint(true); }, 260); }
+
+/* read the question aloud with the phone's own voice */
+let speaking=null, waitTimer;
+const synth = window.speechSynthesis;
+synth?.getVoices();
+function sayLabel(on){ const b=$("#say"); if(!b) return;
+ b.classList.toggle("on",on); b.setAttribute("aria-pressed",on);
+ b.innerHTML = `<span class="disc">${on?'<i></i><i></i><i></i>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>'}</span>${t(on?"stop":"listen")}`; }
+function hush(){ clearTimeout(waitTimer); if(speaking){ speaking=null; synth.cancel(); } sayLabel(false); }
+function noVoice(){ hush(); const n=$("#toast"); if(n){ n.textContent=t("noVoice"); n.hidden=false; } }
+function say(){
+ if(speaking) return hush();
+ if(!synth) return noVoice();
+ const code=["en","hi","kn"][S.lang], voices=synth.getVoices();
+ const mine=voices.filter(v=>v.lang.toLowerCase().replace("_","-").startsWith(code));
+ if(voices.length && !mine.length) return noVoice();
+ const u=new SpeechSynthesisUtterance(textOf(S.cards[S.i]));
+ u.lang=code+"-IN"; const v=mine.find(v=>/[-_]IN$/i.test(v.lang))||mine[0]; if(v) u.voice=v; u.rate=.9;
+ u.onstart=()=>clearTimeout(waitTimer);
+ u.onend=()=>{ if(speaking===u){ speaking=null; sayLabel(false); } };
+ u.onerror=()=>{ if(speaking===u) noVoice(); };
+ speaking=u; sayLabel(true); $("#toast").hidden=true; synth.speak(u);
+ waitTimer=setTimeout(()=>{ if(speaking===u && !synth.speaking) noVoice(); },4000);
+}
+addEventListener("pagehide",()=>synth?.cancel());
+
+/* the memory card: a picture they can keep */
+function wrap(g,text,w){ const out=[]; let line=""; for(const word of text.split(" ")){ const test=line?line+" "+word:word; if(g.measureText(test).width>w && line){out.push(line);line=word}else line=test } out.push(line); return out; }
+let keepURL="";
+async function drawKeep(){
+ try{ await Promise.race([Promise.all([800,600].map(w=>document.fonts.load(`${w} 40px "Baloo 2"`)).concat([800,600].map(w=>document.fonts.load(`${w} 40px "Baloo Tamma 2"`,"ಕ")))), new Promise(r=>setTimeout(r,1500))]); }catch{}
+ const img=$("#keep"); if(!img) return;
+ const c=document.createElement("canvas"); c.width=1080; c.height=1350; const g=c.getContext("2d");
+ const F=(w,s)=>g.font=`${w} ${s}px "Baloo 2","Baloo Tamma 2",sans-serif`;
+ g.fillStyle="#2b1235"; g.fillRect(0,0,1080,1350);
+ g.fillStyle="#fff8ee"; g.beginPath(); g.roundRect?g.roundRect(60,60,960,1230,48):g.rect(60,60,960,1230); g.fill();
+ g.fillStyle=DECKS[S.deck].c; g.fillRect(60,200,960,190);
+ for(let k=0;k<19;k++){ g.fillStyle=k%2?"#ff8a1f":"#ffb52e"; g.beginPath(); g.arc(90+k*50,60+Math.sin(k/18*Math.PI*3)*18+22,22,0,7); g.fill(); }
+ g.textAlign="center"; g.fillStyle="#2b1235";
+ F(800,66); g.fillText(t("ourDay"),540,170);
+ const names=S.names.map(s=>s.trim()).filter(Boolean).join(S.names.filter(n=>n.trim()).length>2 ? ", " : "  &  ") || t(S.deck);
+ let size=70; F(800,size); while(g.measureText(names).width>880 && size>44){ F(800,size-=4); }
+ if(g.measureText(names).width<=880) g.fillText(names,540,295);
+ else { size=44; F(800,size); while(wrap(g,names,900).length>3 && size>24){ F(800,size-=2); }
+   const rows=wrap(g,names,900), step=size*1.15; rows.forEach((l,k)=>g.fillText(l,540,280+(k-(rows.length-1)/2)*step)); }
+ F(600,34); g.textBaseline="alphabetic"; const when=new Date().toLocaleDateString(["en-IN","hi-IN","kn-IN"][S.lang],{day:"numeric",month:"long",year:"numeric"});
+ g.fillText(cafeName?`${cafeName}, ${when}`:when,540,370);
+ let y=470;
+ const put=(text,w,s,lh,max)=>{ F(w,s); wrap(g,text,840).slice(0,max).forEach(l=>{g.fillText(l,540,y); y+=lh}); };
+ if(S.line.trim()){ put(`“${S.line.trim()}”`,800,52,70,3); y+=30; }
+ const kept=S.loved.map(k=>k.split("|")).filter(([,d])=>d===S.deck).map(([id])=>S.cards.find(x=>x.id===id)).filter(Boolean);
+ const others=S.cards.filter(x=>S.played.has(x.id)&&!("m" in x)&&!kept.includes(x));
+ const show=[...kept.slice(-3),...others.slice(-3)].slice(0,3);
+ for(const q of show){ if(y>1090) break; g.fillStyle="#ff4f8b"; g.beginPath(); g.arc(540,y-18,9,0,7); g.fill(); g.fillStyle="#2b1235"; y+=38; put(textOf(q),600,36,48,3); y+=24; }
+ F(800,44); g.fillText(S.lang===0&&S.played.size===1?"1 card shared":t("cards").replace("{n}",S.played.size),540,1235);
+ keepURL=c.toDataURL("image/png"); img.src=keepURL;
+}
+
+let downloads=null;
+if(window.claude?.use) window.claude.use("downloads").then(d=>downloads=d).catch(()=>{});
+async function saveKeep(btn){
+ if(!keepURL) return;
+ try{
+  if(window.claude?.use){ if(!downloads) return; const data=await (await fetch(keepURL)).blob().catch(()=>null) || dataBlob(keepURL); await downloads.save({filename:"our-memory.png",data}); }
+  else { const a=document.createElement("a"); a.href=keepURL; a.download="our-memory.png"; document.body.append(a); a.click(); a.remove(); }
+  btn.textContent=t("saved"); chime([659,988]);
+ }catch{}
+}
+function dataBlob(u){ const b=atob(u.split(",")[1]), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i); return new Blob([a],{type:"image/png"}); }
+
+let lineTimer;
+document.addEventListener("input",e=>{
+ if(e.target.dataset.n!==undefined) S.names[+e.target.dataset.n]=e.target.value;
+ if(e.target.id==="line"){ S.line=e.target.value; clearTimeout(lineTimer); lineTimer=setTimeout(drawKeep,300); }
+});
+document.addEventListener("submit",e=>{ e.preventDefault(); S.cards=buildCards(S.deck); S.i=0; S.open=false; S.played=new Set(); S.loved=[]; S.line=""; S.view="play"; chime([392,523,659]); render(); scrollTo(0,0); });
+let swiped=false, sx=0;
+document.addEventListener("pointerdown",e=>{ swiped=false; sx=e.target.closest("#stage")?e.clientX:null; });
+document.addEventListener("pointerup",e=>{ if(sx!==null && S.view==="play" && S.open && e.clientX-sx<-60){ swiped=true; nextCard(); } sx=null; });
+document.addEventListener("click",e=>{
+ if(e.target.closest("#rateGo")){ setTimeout(()=>{ S.view="end"; render(); scrollTo(0,0); },400); return; }
+ const b=e.target.closest("button"); if(!b) return;
+ if(b.dataset.l!==undefined){ S.lang=+b.dataset.l; store.set("sp-lang",S.lang); render(); }
+ else if(b.dataset.deck){ S.deck=b.dataset.deck; S.names=Array(DECKS[S.deck].n).fill(""); S.view="names"; chime([523]); render(); scrollTo(0,0); }
+ else if(b.id==="add"){ S.names.push(""); chime([659]); render(); $("#n"+(S.names.length-1)).focus(); }
+ else if(b.dataset.rm!==undefined){ S.names.splice(+b.dataset.rm,1); render(); }
+ else if(b.dataset.go){ S.view=b.dataset.go; if(S.view==="home") S.deck=null; if(S.view==="rate") chime([523,784]); if(S.view==="end"){ burst(160); chime([523,659,784,1047]); } render(); scrollTo(0,0); }
+ else if(b.id==="card"){ if(!swiped) S.open?nextCard():openCard(); }
+ else if(b.id==="next") nextCard();
+ else if(b.id==="say") say();
+ else if(b.id==="love"){ const k=S.cards[S.i].id+"|"+S.deck, n=S.loved.indexOf(k); if(n<0){S.loved.push(k); chime([784,1175]); burst(18);} else S.loved.splice(n,1); paint(); }
+ else if(b.id==="snd"){ S.sound=!S.sound; b.textContent=t(S.sound?"sound":"mute"); }
+ else if(b.id==="save") saveKeep(b);
+});
+render();
+
+/* counting: one anonymous row per visit. Time counts only while the game is on screen and in use. */
+const visit = (()=>{ const fresh={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),seconds:0,cards:0,rated:false,deck:"",players:0,at:Date.now()};
+ try{ const v=JSON.parse(sessionStorage.getItem("sp-visit")); if(v && Date.now()-v.at<36e5) return v; }catch{} return fresh; })();
+let lastTouch=Date.now(), opened=new Set(), ticks=0, sent="";
+function report(){ if(!STATS_URL) return;
+ const body=JSON.stringify({id:visit.id,cafe:cafeName,deck:visit.deck,players:visit.players,seconds:visit.seconds,cards:visit.cards,rated:visit.rated});
+ if(body===sent) return; sent=body;
+ try{ fetch(STATS_URL,{method:"POST",mode:"no-cors",keepalive:true,body}).catch(()=>{sent=""}); }catch{ sent=""; } }
+function note(){ visit.at=Date.now(); if(S.deck){ visit.deck=S.deck; visit.players=players()?.length||0; }
+ for(const id of S.played) if(!opened.has(S.deck+id)){ opened.add(S.deck+id); visit.cards++; }
+ try{ sessionStorage.setItem("sp-visit",JSON.stringify(visit)); }catch{} }
+document.addEventListener("pointerdown",()=>lastTouch=Date.now(),true);
+document.addEventListener("submit",()=>{ note(); report(); });
+document.addEventListener("click",e=>{ if(e.target.closest("#rateGo")){ visit.rated=true; note(); report(); } },true);
+setInterval(()=>{ if(document.hidden) return;
+ if(S.view==="play" && Date.now()-lastTouch<180000) visit.seconds++;
+ note(); if(++ticks%20===0) report(); },1000);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden){ note(); report(); } else lastTouch=Date.now(); });
+addEventListener("pagehide",()=>{ note(); report(); });
+report();
+</script>
+</body>
+</html>
