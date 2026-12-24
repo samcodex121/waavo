@@ -627,9 +627,10 @@ document.addEventListener("click",e=>{
 });
 render();
 
-/* WAAVO anonymous analytics.
+/* WAAVO analytics.
    Visitor ID persists locally; session ID groups activity for one visit.
-   No names, answers, or other personal content are sent. */
+   Sends only player names already entered on the existing name screen.
+   No game answers are sent. */
 function waavoId(){
  const bytes=new Uint8Array(16);
  if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
@@ -644,11 +645,11 @@ const visitorId=(()=>{
  }catch{ return waavoId(); }
 })();
 const visit = (()=>{
- const fresh={id:waavoId(),visitorId,seconds:0,cards:0,rated:false,deck:"",players:0,gameStarts:0,at:Date.now()};
+ const fresh={id:waavoId(),visitorId,seconds:0,cards:0,rated:false,deck:"",players:0,gameStarts:0,names:[],at:Date.now()};
  try{
   const v=JSON.parse(sessionStorage.getItem("sp-visit"));
   if(v && Date.now()-Number(v.at||0)<36e5){
-   return {...fresh,...v,visitorId,gameStarts:Math.max(0,Number(v.gameStarts)||0)};
+   return {...fresh,...v,visitorId,names:Array.isArray(v.names)?v.names:[],gameStarts:Math.max(0,Number(v.gameStarts)||0)};
   }
  }catch{}
  return fresh;
@@ -665,7 +666,8 @@ function report(){
   gameStarts:visit.gameStarts,
   seconds:visit.seconds,
   cards:visit.cards,
-  rated:visit.rated
+  rated:visit.rated,
+  names:Array.isArray(visit.names)?visit.names:[]
  });
  if(body===sent) return;
  sent=body;
@@ -683,7 +685,9 @@ function note(){
  visit.at=Date.now();
  if(S.deck){
   visit.deck=S.deck;
+  const enteredNames=S.names.map(name=>String(name||"").trim()).filter(Boolean);
   visit.players=Math.max(visit.players,S.names.length);
+  visit.names=enteredNames.slice(0,12);
  }
  for(const id of S.played){
   if(!opened.has(S.deck+id)){ opened.add(S.deck+id); visit.cards++; }
@@ -719,4 +723,3 @@ report();
 </script>
 </body>
 </html>
-
