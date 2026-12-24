@@ -459,7 +459,7 @@ function render(){
  const el=$("#screen");
  if(S.view==="home"){
   el.innerHTML = `<div><h1>${t("title")}</h1><p class="sub">${t("sub")}</p></div><div class="hand">${
-   Object.entries(DECKS).map(([k,d],n)=>`<button class="pick" data-deck="${k}" style="--c:${d.c};--r:${[-3,2.5,2,-2.5][n]}deg">${icon(k)}<b>${t(k)}</b><span>${t(d.d)}</span></button>`).join("")}</div>${STATS_URL?`<p class="note">${t("counted")}</p>`:""}`;
+   Object.entries(DECKS).map(([k,d],n)=>`<button class="pick" data-deck="${k}" style="--c:${d.c};--r:${[-3,2.5,2,-2.5][n]}deg">${icon(k)}<b>${t(k)}</b><span>${t(d.d)}</span></button>`).join("")}</div>`;
  } else if(S.view==="names"){
   const group=S.deck!=="couple";
   el.innerHTML = `<div><h2>${t("who")}</h2><p class="sub">${t("whoSub")}</p></div><form class="names" id="form">${
@@ -719,3 +719,4 @@ report();
 </script>
 </body>
 </html>
+
