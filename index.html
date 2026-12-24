@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -479,7 +478,7 @@ function render(){
  } else if(S.view==="rate"){
   el.innerHTML = `<section class="ratefull"><div class="stars" aria-hidden="true">★★★★★</div>
    <h1>${t("rateBig")}</h1>${cafeName?`<p class="who">${esc(cafeName)}</p>`:""}
-   ${reviewOk ? `<p>${t("rateWhy")}</p><a class="big" id="rateGo" href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a>
+   ${reviewOk ? `<p>${t("rateWhy")}</p><a class="big" id="rateGo" data-waavo-rating href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a>
    <button class="ghost" data-go="end">${t("later")}</button>`
    : `<p>${t("rateNone")}</p><button class="big" data-go="end">${t("cont")}</button>`}</section>`;
  } else {
@@ -488,7 +487,7 @@ function render(){
    <img class="keep" id="keep" alt="${t("ourDay")}">
    <button class="big" id="save">${t("save")}</button><p class="note">${t("hold")}</p>
    <div class="rate"><h2>${t("rateT")}</h2>${reviewOk
-     ? `<a class="big" href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a><p class="note">${t("optional")}</p>`
+     ? `<a class="big" data-waavo-rating href="${esc(review)}" target="_blank" rel="noopener">${t("rateB")}</a><p class="note">${t("optional")}</p>`
      : `<p class="note">${t("rateNone")}</p>`}</div>
    <button class="ghost" data-go="play">${t("again")}</button><button class="ghost" data-go="home">${t("home")}</button>`;
   drawKeep();
@@ -628,24 +627,93 @@ document.addEventListener("click",e=>{
 });
 render();
 
-/* counting: one anonymous row per visit. Time counts only while the game is on screen and in use. */
-const visit = (()=>{ const fresh={id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),seconds:0,cards:0,rated:false,deck:"",players:0,at:Date.now()};
- try{ const v=JSON.parse(sessionStorage.getItem("sp-visit")); if(v && Date.now()-v.at<36e5) return v; }catch{} return fresh; })();
+/* WAAVO anonymous analytics.
+   Visitor ID persists locally; session ID groups activity for one visit.
+   No names, answers, or other personal content are sent. */
+function waavoId(){
+ const bytes=new Uint8Array(16);
+ if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+ else for(let i=0;i<bytes.length;i++) bytes[i]=Math.random()*256|0;
+ return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+}
+const visitorId=(()=>{
+ try{
+  let id=localStorage.getItem("waavo-visitor-id");
+  if(!id){ id=waavoId(); localStorage.setItem("waavo-visitor-id",id); }
+  return id;
+ }catch{ return waavoId(); }
+})();
+const visit = (()=>{
+ const fresh={id:waavoId(),visitorId,seconds:0,cards:0,rated:false,deck:"",players:0,gameStarts:0,at:Date.now()};
+ try{
+  const v=JSON.parse(sessionStorage.getItem("sp-visit"));
+  if(v && Date.now()-Number(v.at||0)<36e5){
+   return {...fresh,...v,visitorId,gameStarts:Math.max(0,Number(v.gameStarts)||0)};
+  }
+ }catch{}
+ return fresh;
+})();
 let lastTouch=Date.now(), opened=new Set(), ticks=0, sent="";
-function report(){ if(!STATS_URL) return;
- const body=JSON.stringify({id:visit.id,cafe:cafeName,deck:visit.deck,players:visit.players,seconds:visit.seconds,cards:visit.cards,rated:visit.rated});
- if(body===sent) return; sent=body;
- try{ fetch(STATS_URL,{method:"POST",mode:"no-cors",keepalive:true,body}).catch(()=>{sent=""}); }catch{ sent=""; } }
-function note(){ visit.at=Date.now(); if(S.deck){ visit.deck=S.deck; visit.players=players()?.length||0; }
- for(const id of S.played) if(!opened.has(S.deck+id)){ opened.add(S.deck+id); visit.cards++; }
- try{ sessionStorage.setItem("sp-visit",JSON.stringify(visit)); }catch{} }
+function report(){
+ if(!STATS_URL) return;
+ const body=JSON.stringify({
+  id:visit.id,
+  visitorId,
+  cafe:cafeName,
+  deck:visit.deck,
+  players:visit.players,
+  gameStarts:visit.gameStarts,
+  seconds:visit.seconds,
+  cards:visit.cards,
+  rated:visit.rated
+ });
+ if(body===sent) return;
+ sent=body;
+ try{
+  fetch(STATS_URL,{
+   method:"POST",
+   mode:"no-cors",
+   keepalive:true,
+   headers:{"Content-Type":"text/plain;charset=UTF-8"},
+   body
+  }).catch(()=>{sent="";});
+ }catch{ sent=""; }
+}
+function note(){
+ visit.at=Date.now();
+ if(S.deck){
+  visit.deck=S.deck;
+  visit.players=Math.max(visit.players,S.names.length);
+ }
+ for(const id of S.played){
+  if(!opened.has(S.deck+id)){ opened.add(S.deck+id); visit.cards++; }
+ }
+ try{ sessionStorage.setItem("sp-visit",JSON.stringify(visit)); }catch{}
+}
 document.addEventListener("pointerdown",()=>lastTouch=Date.now(),true);
-document.addEventListener("submit",()=>{ note(); report(); });
-document.addEventListener("click",e=>{ if(e.target.closest("#rateGo")){ visit.rated=true; note(); report(); } },true);
-setInterval(()=>{ if(document.hidden) return;
+document.addEventListener("keydown",()=>lastTouch=Date.now(),true);
+document.addEventListener("submit",()=>{
+ visit.gameStarts++;
+ note();
+ report();
+});
+document.addEventListener("click",e=>{
+ if(e.target.closest("[data-waavo-rating]")){
+  visit.rated=true;
+  note();
+  report();
+ }
+},true);
+setInterval(()=>{
+ if(document.hidden) return;
  if(S.view==="play" && Date.now()-lastTouch<180000) visit.seconds++;
- note(); if(++ticks%20===0) report(); },1000);
-document.addEventListener("visibilitychange",()=>{ if(document.hidden){ note(); report(); } else lastTouch=Date.now(); });
+ note();
+ if(++ticks%10===0) report();
+},1000);
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){ note(); report(); }
+ else lastTouch=Date.now();
+});
 addEventListener("pagehide",()=>{ note(); report(); });
 report();
 </script>
